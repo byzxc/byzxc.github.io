@@ -737,6 +737,141 @@ ol {
   font-weight: 700;
 }
 
+/* Notes ------------------------------------------------------------------ */
+.notes {
+  display: grid;
+  gap: 18px;
+}
+
+.note {
+  padding: 24px 28px;
+}
+
+.note__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.note__draft {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed #f59e0b;
+  color: #fbbf24;
+  font-size: 12px;
+}
+
+.note__title {
+  margin-top: 8px;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.note__summary {
+  margin-top: 6px;
+  max-width: 70ch;
+  color: var(--text-muted);
+}
+
+.note .tags {
+  margin-top: 14px;
+}
+
+.note__body {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  max-width: 72ch;
+  color: var(--text-muted);
+}
+
+.note__body > * + * {
+  margin-top: 14px;
+}
+
+.note__body h4,
+.note__body h5,
+.note__body h6 {
+  color: var(--text);
+  font-size: 1.05rem;
+  margin-top: 24px;
+}
+
+.note__body ul,
+.note__body ol {
+  padding-left: 22px;
+}
+
+.note__body li + li {
+  margin-top: 6px;
+}
+
+.note__body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note__body strong {
+  color: var(--text);
+}
+
+.note__body code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.note__body blockquote {
+  margin: 0;
+  padding: 4px 0 4px 16px;
+  border-left: 3px solid var(--accent);
+}
+
+.note__code {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: #0a0e15;
+  border: 1px solid var(--border);
+}
+
+.note__code code {
+  padding: 0;
+  background: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.note__toggle {
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note__toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 /* Education -------------------------------------------------------------- */
 .education {
   display: grid;
@@ -849,6 +984,10 @@ ol {
 }
 
 @media (max-width: 760px) {
+  .note {
+    padding: 20px;
+  }
+
   .nav__toggle {
     display: flex;
   }
