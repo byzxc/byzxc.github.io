@@ -211,6 +211,22 @@ ol {
     radial-gradient(closest-side, rgba(129, 140, 248, 0.14), transparent 70%) 160px 120px / 100% 100% no-repeat;
   filter: blur(10px);
   pointer-events: none;
+  transform: translate3d(var(--gx, 0px), var(--gy, 0px), 0);
+  transition: transform 0.6s ease-out;
+}
+
+/* ASCII field: sits behind the hero text on the right, fading out toward the copy */
+.hero__ascii {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 58%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 70% 65% at 68% 42%, #000 15%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 68% 42%, #000 15%, transparent 72%);
+  transform: translate3d(calc(var(--gx, 0px) * -0.5), calc(var(--gy, 0px) * -0.4), 0);
+  transition: transform 0.6s ease-out;
 }
 
 .hero::before {
@@ -612,13 +628,43 @@ ol {
   gap: 28px;
 }
 
+.project-wrap {
+  perspective: 1400px;
+}
+
 .project {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   overflow: hidden;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.5s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
-.project:nth-child(even) .gallery {
+/* A soft light that follows the pointer while the card tilts */
+.project::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%), rgba(94, 234, 212, 0.07), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.project.is-tilting {
+  transition: transform 0.12s linear, box-shadow 0.3s ease, border-color 0.3s ease;
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.project.is-tilting::after {
+  opacity: 1;
+}
+
+.project-wrap:nth-child(even) .accordion {
   order: 2;
 }
 
@@ -667,70 +713,78 @@ ol {
   font-size: 15px;
 }
 
-.gallery {
+.accordion {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  min-height: 340px;
   padding: 14px;
   background: var(--bg-elev);
   border-right: 1px solid var(--border);
 }
 
-.project:nth-child(even) .gallery {
+.project-wrap:nth-child(even) .accordion {
   border-right: 0;
   border-left: 1px solid var(--border);
 }
 
-.gallery__main {
-  aspect-ratio: 16 / 9;
+.accordion__panel {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: #000;
-}
-
-.gallery__main img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gallery__thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-.gallery__thumb {
-  padding: 0;
-  aspect-ratio: 16 / 9;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #000;
   cursor: pointer;
-  opacity: 0.6;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
+  transition: flex-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
 }
 
-.gallery__thumb img {
+.accordion__panel.is-active {
+  flex-grow: 6;
+  border-color: rgba(94, 234, 212, 0.45);
+  cursor: default;
+}
+
+.accordion__panel img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: saturate(0.55) brightness(0.6);
+  transform: scale(1.04);
+  transition: filter 0.4s ease, transform 0.6s ease;
 }
 
-.gallery__thumb:hover,
-.gallery__thumb.is-active {
-  opacity: 1;
+.accordion__panel.is-active img {
+  filter: none;
+  transform: scale(1);
 }
 
-.gallery__thumb.is-active {
-  border-color: var(--accent);
+.accordion__panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.gallery--empty {
+.accordion__index {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(11, 15, 23, 0.75);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.accordion__panel.is-active .accordion__index {
+  color: var(--accent);
+}
+
+.accordion--empty {
   display: grid;
   place-items: center;
-  min-height: 260px;
   background: linear-gradient(135deg, rgba(94, 234, 212, 0.12), rgba(129, 140, 248, 0.12));
   color: var(--text-muted);
   font-size: 2rem;
@@ -964,6 +1018,15 @@ ol {
     transition: none;
     transform: none;
   }
+
+  .hero__glow,
+  .hero__ascii,
+  .project,
+  .accordion__panel,
+  .accordion__panel img {
+    transition: none;
+    transform: none;
+  }
 }
 
 /* Responsive ------------------------------------------------------------- */
@@ -980,20 +1043,37 @@ ol {
     grid-template-columns: 1fr;
   }
 
-  .project:nth-child(even) .gallery {
+  .project-wrap:nth-child(even) .accordion {
     order: 0;
   }
 
-  .gallery,
-  .project:nth-child(even) .gallery {
+  .accordion,
+  .project-wrap:nth-child(even) .accordion {
+    min-height: 260px;
     border: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .hero__ascii {
+    width: 100%;
+    opacity: 0.5;
   }
 }
 
 @media (max-width: 760px) {
   .note {
     padding: 20px;
+  }
+
+  .hero__ascii {
+    display: none;
+  }
+
+  .accordion,
+  .project-wrap:nth-child(even) .accordion {
+    min-height: 210px;
+    padding: 10px;
+    gap: 6px;
   }
 
   .nav__toggle {
