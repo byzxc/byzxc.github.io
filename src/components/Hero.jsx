@@ -1,11 +1,69 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { profile, highlights } from "../data/profile";
 import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
+import AsciiField from "./AsciiField";
+import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
+
+// Moves the glow behind the hero a little with the pointer and with scrolling,
+// so the background feels like it sits deeper than the text.
+function useHeroParallax() {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const hero = ref.current;
+    if (!hero || prefersReducedMotion()) return undefined;
+
+    let frame = 0;
+    let px = 0;
+    let py = 0;
+
+    const apply = () => {
+      frame = 0;
+      const scroll = Math.min(window.scrollY, hero.offsetHeight);
+      hero.style.setProperty("--gx", `${(px * 28).toFixed(1)}px`);
+      hero.style.setProperty("--gy", `${(py * 22 + scroll * 0.18).toFixed(1)}px`);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const onMove = (e) => {
+      const rect = hero.getBoundingClientRect();
+      px = (e.clientX - rect.left) / rect.width - 0.5;
+      py = (e.clientY - rect.top) / rect.height - 0.5;
+      schedule();
+    };
+    const onLeave = () => {
+      px = 0;
+      py = 0;
+      schedule();
+    };
+
+    const fine = hasFinePointer();
+    if (fine) {
+      hero.addEventListener("pointermove", onMove);
+      hero.addEventListener("pointerleave", onLeave);
+    }
+    window.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      if (fine) {
+        hero.removeEventListener("pointermove", onMove);
+        hero.removeEventListener("pointerleave", onLeave);
+      }
+      window.removeEventListener("scroll", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return ref;
+}
 
 export default function Hero() {
+  const heroRef = useHeroParallax();
+
   return (
-    <section id="top" className="hero">
+    <section id="top" className="hero" ref={heroRef}>
       <div className="hero__glow" aria-hidden="true" />
+      <AsciiField />
       <div className="container">
         <p className="hero__eyebrow">
           <span className="status-dot" aria-hidden="true" />
