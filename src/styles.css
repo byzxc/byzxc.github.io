@@ -715,8 +715,8 @@ ol {
 
 .accordion {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
-  min-height: 340px;
   padding: 14px;
   background: var(--bg-elev);
   border-right: 1px solid var(--border);
@@ -731,6 +731,7 @@ ol {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
+  height: 270px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -741,7 +742,7 @@ ol {
 }
 
 .accordion__panel.is-active {
-  flex-grow: 6;
+  flex-grow: 10;
   border-color: rgba(94, 234, 212, 0.45);
   cursor: default;
 }
@@ -784,6 +785,7 @@ ol {
 
 .accordion--empty {
   display: grid;
+  min-height: 270px;
   place-items: center;
   background: linear-gradient(135deg, rgba(94, 234, 212, 0.12), rgba(129, 140, 248, 0.12));
   color: var(--text-muted);
@@ -1049,9 +1051,12 @@ ol {
 
   .accordion,
   .project-wrap:nth-child(even) .accordion {
-    min-height: 260px;
     border: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .accordion__panel {
+    height: 320px;
   }
 
   .hero__ascii {
@@ -1071,9 +1076,12 @@ ol {
 
   .accordion,
   .project-wrap:nth-child(even) .accordion {
-    min-height: 210px;
     padding: 10px;
     gap: 6px;
+  }
+
+  .accordion__panel {
+    height: 200px;
   }
 
   .nav__toggle {
