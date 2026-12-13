@@ -1,0 +1,50 @@
+# Notes editor for byzxc.github.io, opened at https://byzxc.github.io/admin/
+# It saves straight to this repository on GitHub. Each save is a commit to master,
+# which rebuilds the site; only notes with "Published" switched on appear on it.
+backend:
+  name: github
+  repo: byzxc/byzxc.github.io
+  branch: master
+  # Sign in with a GitHub fine-grained personal access token that has
+  # "Contents: Read and write" on this repository only.
+  auth_methods: [token]
+  commit_messages:
+    create: "Add note: {{slug}}"
+    update: "Update note: {{slug}}"
+    delete: "Delete note: {{slug}}"
+    uploadMedia: "Upload note image: {{path}}"
+    deleteMedia: "Delete note image: {{path}}"
+
+site_url: https://byzxc.github.io
+display_url: https://byzxc.github.io
+logo_url: /logo192.png
+
+media_folder: public/notes-media
+public_folder: /notes-media
+
+collections:
+  - name: notes
+    label: Notes
+    label_singular: Note
+    description: Only notes with Published switched on appear on the site.
+    folder: content/notes
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{slug}}"
+    identifier_field: title
+    summary: "{{title}} ({{date}})"
+    sortable_fields: [date, title]
+    fields:
+      - { label: Title, name: title, widget: string }
+      - label: Date
+        name: date
+        widget: datetime
+        time_format: false
+        date_format: "YYYY-MM-DD"
+        format: "YYYY-MM-DD"
+        default: "{{now}}"
+      - { label: Summary, name: summary, widget: text, required: false, hint: "One or two lines shown on the card." }
+      - { label: Tags, name: tags, widget: list, required: false }
+      - { label: Published, name: published, widget: boolean, default: false, hint: "Switch on to show this note on the site. Off keeps it a draft." }
+      - { label: Body, name: body, widget: markdown }

@@ -4,14 +4,15 @@ import React from "react";
  * A small Markdown renderer for notes. It builds React elements directly
  * (never raw HTML), so a note can't inject markup or scripts into the page.
  * Supports headings, paragraphs, lists, quotes, code blocks, inline code,
- * bold, italic and links.
+ * bold, italic, links and images.
  */
 
 const SAFE_LINK = /^(https?:\/\/|mailto:|#|\/)/i;
+const SAFE_IMAGE = /^(https:\/\/|\/)/i;
 
 function renderInline(text, keyBase) {
   const out = [];
-  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*|_[^_]+_)|(\[[^\]]+\]\([^)\s]+\))/g;
+  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*|_[^_]+_)|(!\[[^\]]*\]\([^)\s]+\))|(\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
   let m;
   let i = 0;
@@ -25,6 +26,10 @@ function renderInline(text, keyBase) {
       out.push(<strong key={key}>{renderInline(token.slice(2, -2), key)}</strong>);
     } else if (m[3]) {
       out.push(<em key={key}>{renderInline(token.slice(1, -1), key)}</em>);
+    } else if (m[4]) {
+      const [, alt, src] = token.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+      if (SAFE_IMAGE.test(src)) out.push(<img key={key} src={src} alt={alt} loading="lazy" />);
+      else out.push(alt);
     } else {
       const [, label, href] = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
       if (SAFE_LINK.test(href)) {

@@ -815,6 +815,14 @@ ol {
   text-underline-offset: 3px;
 }
 
+.note__body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
 .note__body strong {
   color: var(--text);
 }
