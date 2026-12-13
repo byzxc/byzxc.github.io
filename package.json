@@ -21,7 +21,10 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "notes": "node scripts/build-notes.js",
+    "prestart": "node scripts/build-notes.js --drafts",
     "start": "react-scripts start",
+    "prebuild": "node scripts/build-notes.js",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "predeploy": "npm run build",

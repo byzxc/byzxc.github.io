@@ -5,6 +5,7 @@ import About from "./components/About";
 import Experience from "./components/Experience";
 import Skills from "./components/Skills";
 import Projects from "./components/Projects";
+import Notes, { hasNotes } from "./components/Notes";
 import Education from "./components/Education";
 import Contact from "./components/Contact";
 import "./styles.css";
@@ -14,6 +15,8 @@ export const SECTIONS = [
   { id: "experience", label: "Experience" },
   { id: "skills", label: "Skills" },
   { id: "projects", label: "Projects" },
+  // Notes only shows once at least one note is published.
+  ...(hasNotes ? [{ id: "notes", label: "Notes" }] : []),
   { id: "education", label: "Education" },
   { id: "contact", label: "Contact" },
 ];
@@ -82,6 +85,7 @@ export default function App() {
         <Experience />
         <Skills />
         <Projects />
+        <Notes />
         <Education />
         <Contact />
       </main>
