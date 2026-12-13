@@ -98,10 +98,11 @@ export function renderMarkdown(source) {
         i += 1;
       }
       const Tag = ordered ? "ol" : "ul";
+      const listKey = k++;
       blocks.push(
-        <Tag key={k++}>
+        <Tag key={listKey}>
           {items.map((item, j) => (
-            <li key={j}>{renderInline(item, `l${k}-${j}`)}</li>
+            <li key={j}>{renderInline(item, `l${listKey}-${j}`)}</li>
           ))}
         </Tag>
       );
