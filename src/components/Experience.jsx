@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Section from "./Section";
 import { experience } from "../data/profile";
 
-const VISIBLE = 4;
+const VISIBLE = 6;
 
 function Role({ role }) {
   const [expanded, setExpanded] = useState(false);

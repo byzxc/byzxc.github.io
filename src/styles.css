@@ -419,8 +419,8 @@ ol {
 /* About ------------------------------------------------------------------ */
 .about {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 56px;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 48px;
   align-items: start;
 }
 
@@ -884,7 +884,7 @@ ol {
   }
 
   .about__photo {
-    max-width: 320px;
+    max-width: 200px;
   }
 
   .skills,
