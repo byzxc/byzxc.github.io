@@ -64,3 +64,31 @@ export function useTilt(maxDeg = 3) {
 
   return ref;
 }
+
+// Calls onEnter once, the first time the element scrolls into view.
+export function useInView(onEnter, threshold = 0.3) {
+  const ref = useRef(null);
+  const callback = useRef(onEnter);
+  callback.current = onEnter;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (!("IntersectionObserver" in window)) {
+      callback.current(el);
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          callback.current(el);
+          observer.disconnect();
+        }
+      });
+    }, { threshold });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [threshold]);
+
+  return ref;
+}

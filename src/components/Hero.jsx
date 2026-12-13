@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { profile, highlights } from "../data/profile";
 import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
 import AsciiField from "./AsciiField";
+import CountUp from "./CountUp";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 
 // Moves the glow behind the hero a little with the pointer and with scrolling,
@@ -96,7 +97,9 @@ export default function Hero() {
         <dl className="stats">
           {highlights.map((h) => (
             <div className="stat" key={h.label}>
-              <dt className="stat__value">{h.value}</dt>
+              <dt className="stat__value">
+                <CountUp value={h.value} />
+              </dt>
               <dd className="stat__label">{h.label}</dd>
             </div>
           ))}
