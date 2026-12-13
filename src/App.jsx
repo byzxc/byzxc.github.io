@@ -8,6 +8,8 @@ import Projects from "./components/Projects";
 import Notes, { hasNotes } from "./components/Notes";
 import Education from "./components/Education";
 import Contact from "./components/Contact";
+import PageBackdrop from "./components/PageBackdrop";
+import ScrollProgress from "./components/ScrollProgress";
 import "./styles.css";
 
 export const SECTIONS = [
@@ -78,6 +80,8 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      <PageBackdrop />
+      <ScrollProgress />
       <Nav sections={SECTIONS} active={active} />
       <main id="main">
         <Hero />
