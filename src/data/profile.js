@@ -8,7 +8,6 @@ export const profile = {
     "I build Java backends and agentic AI platforms that run on Kubernetes, and I keep them running in production.",
   intro:
     "Senior Software Engineer at Toppan Ecquaria, building an enterprise Agentic AI Platform. Before that, three years at PSA Singapore on the systems that plan container moves across global terminal operations.",
-  email: "darrenlinby@hotmail.com",
   links: {
     linkedin: "https://www.linkedin.com/in/darrenlinby/",
     github: "https://github.com/byzxc",

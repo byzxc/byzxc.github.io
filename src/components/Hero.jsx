@@ -1,6 +1,6 @@
 import React from "react";
 import { profile, highlights } from "../data/profile";
-import { GitHubIcon, LinkedInIcon, MailIcon, PinIcon } from "./Icons";
+import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
 
 export default function Hero() {
   return (
@@ -25,13 +25,9 @@ export default function Hero() {
         <p className="hero__intro">{profile.intro}</p>
 
         <div className="hero__actions">
-          <a className="btn btn--primary" href={`mailto:${profile.email}`}>
-            <MailIcon />
-            Get in touch
-          </a>
-          <a className="btn btn--ghost" href={profile.links.linkedin} target="_blank" rel="noreferrer">
+          <a className="btn btn--primary" href={profile.links.linkedin} target="_blank" rel="noreferrer">
             <LinkedInIcon />
-            LinkedIn
+            Connect on LinkedIn
           </a>
           <a className="btn btn--ghost" href={profile.links.github} target="_blank" rel="noreferrer">
             <GitHubIcon />
