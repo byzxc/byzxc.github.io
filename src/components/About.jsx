@@ -2,6 +2,7 @@ import React from "react";
 import Section from "./Section";
 import { about } from "../data/profile";
 import photo from "../assets/me.jpg";
+import ParticlePortrait from "./ParticlePortrait";
 
 export default function About() {
   return (
@@ -12,9 +13,7 @@ export default function About() {
             <p key={p.slice(0, 24)}>{p}</p>
           ))}
         </div>
-        <figure className="about__photo reveal">
-          <img src={photo} alt="Darren Lin" loading="lazy" />
-        </figure>
+        <ParticlePortrait src={photo} alt="Darren Lin" />
       </div>
     </Section>
   );

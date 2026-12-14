@@ -349,6 +349,81 @@ ol {
   color: var(--accent);
 }
 
+/* Venom button: the fill reaches toward the cursor (VenomLink). */
+.sr-only-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.btn--venom {
+  position: relative;
+  isolation: isolate;
+}
+
+.btn--primary.btn--venom,
+.btn--primary.btn--venom:hover {
+  background: transparent;
+}
+
+.venom__goo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: url(#venom-goo);
+  pointer-events: none;
+}
+
+.venom__body {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  transition: background 0.15s ease;
+}
+
+.btn--venom:hover .venom__body {
+  background: var(--accent-strong);
+}
+
+.venom__blob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  background: var(--accent);
+  will-change: transform;
+}
+
+.btn--venom:hover .venom__blob {
+  background: var(--accent-strong);
+}
+
+.venom__blob--1 {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+}
+
+.venom__blob--2 {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+}
+
+.venom__blob--3 {
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+}
+
+.venom__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .link-button {
   margin-top: 10px;
   padding: 0;
@@ -521,6 +596,44 @@ ol {
   object-position: 30% 78%;
   transform: scale(1.35);
   transform-origin: 30% 72%;
+}
+
+/* The photo as dithered dots (ParticlePortrait). The real photo fades in once
+   the dots have settled, and out again while they move. */
+.about__particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.about__photo.is-particles {
+  cursor: crosshair;
+}
+
+.about__photo.is-particles img {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.about__photo.is-particles .about__particles {
+  opacity: 1;
+}
+
+.about__photo.is-particles.is-formed img {
+  opacity: 1;
+}
+
+.about__photo.is-particles.is-formed .about__particles {
+  opacity: 0;
+}
+
+.about__photo.is-particles::after {
+  z-index: 2;
 }
 
 /* Experience timeline ---------------------------------------------------- */
