@@ -10,6 +10,7 @@ import Education from "./components/Education";
 import Contact from "./components/Contact";
 import PageBackdrop from "./components/PageBackdrop";
 import ScrollProgress from "./components/ScrollProgress";
+import { VenomFilter } from "./components/VenomLink";
 import "./styles.css";
 
 export const SECTIONS = [
@@ -80,6 +81,7 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      <VenomFilter />
       <PageBackdrop />
       <ScrollProgress />
       <Nav sections={SECTIONS} active={active} />

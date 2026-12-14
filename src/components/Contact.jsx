@@ -1,6 +1,7 @@
 import React from "react";
 import Section from "./Section";
 import { profile } from "../data/profile";
+import VenomLink from "./VenomLink";
 import { GitHubIcon, LinkedInIcon } from "./Icons";
 
 export default function Contact() {
@@ -12,10 +13,10 @@ export default function Contact() {
           LinkedIn is the quickest way to reach me.
         </p>
         <div className="contact__links">
-          <a className="btn btn--primary" href={profile.links.linkedin} target="_blank" rel="noreferrer">
+          <VenomLink className="btn btn--primary" href={profile.links.linkedin} target="_blank" rel="noreferrer">
             <LinkedInIcon />
             Message me on LinkedIn
-          </a>
+          </VenomLink>
           <a className="btn btn--ghost" href={profile.links.github} target="_blank" rel="noreferrer">
             <GitHubIcon />
             GitHub

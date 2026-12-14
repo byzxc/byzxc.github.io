@@ -3,6 +3,7 @@ import { profile, highlights } from "../data/profile";
 import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
 import AsciiField from "./AsciiField";
 import CountUp from "./CountUp";
+import VenomLink from "./VenomLink";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 
 // Moves the glow behind the hero a little with the pointer and with scrolling,
@@ -84,10 +85,10 @@ export default function Hero() {
         <p className="hero__intro">{profile.intro}</p>
 
         <div className="hero__actions">
-          <a className="btn btn--primary" href={profile.links.linkedin} target="_blank" rel="noreferrer">
+          <VenomLink className="btn btn--primary" href={profile.links.linkedin} target="_blank" rel="noreferrer">
             <LinkedInIcon />
             Connect on LinkedIn
-          </a>
+          </VenomLink>
           <a className="btn btn--ghost" href={profile.links.github} target="_blank" rel="noreferrer">
             <GitHubIcon />
             GitHub
