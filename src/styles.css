@@ -682,9 +682,9 @@ ol {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--page-bg, var(--bg));
   border: 2px solid var(--border-strong);
-  box-shadow: 0 0 0 5px var(--bg);
+  box-shadow: 0 0 0 5px var(--page-bg, var(--bg));
   z-index: 1;
   transition: border-color 0.5s ease 0.2s, background 0.5s ease 0.2s, box-shadow 0.5s ease 0.2s;
 }
@@ -692,18 +692,18 @@ ol {
 .timeline__item.is-visible .timeline__dot {
   border-color: var(--accent);
   /* the soft tint sits on a solid base, so the timeline line can't show through */
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg);
-  box-shadow: 0 0 0 5px var(--bg), 0 0 18px 2px rgba(94, 234, 212, 0.45);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--page-bg, var(--bg));
+  box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 18px 2px rgba(94, 234, 212, 0.45);
   animation: dot-pulse 3.2s ease-in-out 1s infinite;
 }
 
 @keyframes dot-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 5px var(--bg), 0 0 14px 1px rgba(94, 234, 212, 0.3);
+    box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 14px 1px rgba(94, 234, 212, 0.3);
   }
   50% {
-    box-shadow: 0 0 0 5px var(--bg), 0 0 24px 4px rgba(94, 234, 212, 0.55);
+    box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 24px 4px rgba(94, 234, 212, 0.55);
   }
 }
 
@@ -978,6 +978,62 @@ ol {
   color: var(--accent);
 }
 
+/* Exploded view on the open screenshot */
+.accordion__panel {
+  perspective: 900px;
+}
+
+.explode,
+.explode__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.explode {
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explode__layer {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+}
+
+.explode__layer--1 img {
+  clip-path: inset(0 0 66.5% 0);
+}
+
+.explode__layer--2 img {
+  clip-path: inset(33.4% 0 33.4% 0);
+}
+
+.explode__layer--3 img {
+  clip-path: inset(66.5% 0 0 0);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .accordion__panel.is-active:hover {
+    background: radial-gradient(circle at 50% 50%, rgba(94, 234, 212, 0.18), #000 70%);
+  }
+
+  .accordion__panel.is-active:hover .explode {
+    transform: scale(0.8) rotateX(24deg) rotateZ(-5deg);
+    transition-delay: 0.25s;
+  }
+
+  .accordion__panel.is-active:hover .explode__layer {
+    transition-delay: 0.25s;
+    filter: drop-shadow(0 0 1px rgba(94, 234, 212, 0.9));
+  }
+
+  .accordion__panel.is-active:hover .explode__layer--1 {
+    transform: translate3d(-10px, -22px, 60px);
+  }
+
+  .accordion__panel.is-active:hover .explode__layer--3 {
+    transform: translate3d(10px, 22px, -60px);
+  }
+}
+
 .accordion--empty {
   display: grid;
   min-height: 270px;
@@ -1186,6 +1242,25 @@ ol {
   gap: 8px;
 }
 
+/* Section scenes: a faint pattern behind each section ------------------- */
+.section {
+  position: relative;
+}
+
+.section > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.section-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Aurora: drifting light behind the dot field ----------------------------- */
 .aurora {
   --aurora-progress: 0;
@@ -1194,7 +1269,44 @@ ol {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background-color: var(--page-bg, var(--bg));
+  transition: background-color 1.2s ease;
 }
+
+/* each section gets its own base colour and light */
+:root[data-scene="about"] {
+  --page-bg: #061a1c;
+}
+
+:root[data-scene="experience"] {
+  --page-bg: #0e1030;
+}
+
+:root[data-scene="skills"] {
+  --page-bg: #04201b;
+}
+
+:root[data-scene="projects"] {
+  --page-bg: #1b0d2e;
+}
+
+:root[data-scene="notes"] {
+  --page-bg: #101624;
+}
+
+:root[data-scene="education"] {
+  --page-bg: #0a1730;
+}
+
+:root[data-scene="contact"] {
+  --page-bg: #051c22;
+}
+
+
+
+
+
+
 
 .aurora__band {
   position: absolute;
@@ -1429,6 +1541,10 @@ main,
   .aurora__band {
     animation: none;
     translate: none;
+  }
+
+  .aurora {
+    transition: none;
   }
 
   html {
