@@ -80,7 +80,7 @@ function useTimelineProgress() {
 export default function Experience() {
   const timelineRef = useTimelineProgress();
   return (
-    <Section id="experience" scene="network" kicker="Experience" title="Where I've worked">
+    <Section id="experience" kicker="Experience" title="Where I've worked">
       <ol className="timeline" ref={timelineRef}>
         {experience.map((job) => (
           <li className="timeline__item reveal" key={job.company}>
