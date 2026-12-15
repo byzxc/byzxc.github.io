@@ -42,7 +42,7 @@ const SCENES = {
       const rx = 150 + i * 70;
       const ry = rx * 0.42;
       const tilt = -0.35 + i * 0.12;
-      ctx.strokeStyle = `rgba(${i % 2 ? VIOLET : TEAL}, 0.09)`;
+      ctx.strokeStyle = `rgba(${i % 2 ? VIOLET : TEAL}, 0.18)`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, tilt, 0, Math.PI * 2);
@@ -53,7 +53,7 @@ const SCENES = {
         const ey = ry * Math.sin(a);
         const x = cx + ex * Math.cos(tilt) - ey * Math.sin(tilt);
         const y = cy + ex * Math.sin(tilt) + ey * Math.cos(tilt);
-        ctx.fillStyle = `rgba(${i % 2 ? VIOLET : TEAL}, 0.55)`;
+        ctx.fillStyle = `rgba(${i % 2 ? VIOLET : TEAL}, 0.85)`;
         ctx.beginPath();
         ctx.arc(x, y, 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -75,7 +75,7 @@ const SCENES = {
         const dy = pts[j].y - pts[i].y;
         const d = Math.hypot(dx, dy);
         if (d > reach) continue;
-        const a = (1 - d / reach) * 0.16;
+        const a = (1 - d / reach) * 0.3;
         ctx.strokeStyle = `rgba(${TEAL}, ${a.toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -93,7 +93,7 @@ const SCENES = {
       }
     }
     pts.forEach((p) => {
-      ctx.fillStyle = `rgba(${TEAL}, 0.35)`;
+      ctx.fillStyle = `rgba(${TEAL}, 0.6)`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 1.5 + p.size, 0, Math.PI * 2);
       ctx.fill();
@@ -121,11 +121,11 @@ const SCENES = {
           else ctx.lineTo(px, py);
         }
         ctx.closePath();
-        ctx.strokeStyle = `rgba(${TEAL}, ${(0.05 + lit * 0.25).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${TEAL}, ${(0.09 + lit * 0.45).toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.stroke();
         if (lit > 0.05) {
-          ctx.fillStyle = `rgba(${(c + r) % 3 ? TEAL : VIOLET}, ${(lit * 0.08).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${(c + r) % 3 ? TEAL : VIOLET}, ${(lit * 0.16).toFixed(3)})`;
           ctx.fill();
         }
       }
@@ -142,7 +142,7 @@ const SCENES = {
       const bx = cx + i * (w / 12);
       const grad = ctx.createLinearGradient(0, horizon, 0, h);
       grad.addColorStop(0, `rgba(${VIOLET}, 0)`);
-      grad.addColorStop(1, `rgba(${VIOLET}, 0.18)`);
+      grad.addColorStop(1, `rgba(${VIOLET}, 0.32)`);
       ctx.strokeStyle = grad;
       ctx.beginPath();
       ctx.moveTo(cx + i * 6, horizon);
@@ -154,14 +154,14 @@ const SCENES = {
     for (let k = 0; k < 14; k += 1) {
       const z = (k + shift) / 14;
       const y = horizon + depth * z * z;
-      ctx.strokeStyle = `rgba(${TEAL}, ${(0.03 + z * 0.17).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${TEAL}, ${(0.06 + z * 0.3).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
     }
     const glow = ctx.createRadialGradient(cx, horizon, 0, cx, horizon, w * 0.35);
-    glow.addColorStop(0, `rgba(${TEAL}, 0.08)`);
+    glow.addColorStop(0, `rgba(${TEAL}, 0.16)`);
     glow.addColorStop(1, `rgba(${TEAL}, 0)`);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
@@ -178,7 +178,7 @@ const SCENES = {
     const { stars, shapes } = state;
     stars.forEach((s) => {
       const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.speed * 2.2 + s.phase));
-      ctx.fillStyle = `rgba(224, 255, 250, ${(tw * 0.45).toFixed(3)})`;
+      ctx.fillStyle = `rgba(224, 255, 250, ${(tw * 0.7).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(s.x * w, s.y * h, s.size * 0.9, 0, Math.PI * 2);
       ctx.fill();
@@ -186,7 +186,7 @@ const SCENES = {
     shapes.forEach((shape, i) => {
       const show = Math.max(0, Math.sin(t * 0.3 + i * 1.6));
       if (show < 0.02) return;
-      ctx.strokeStyle = `rgba(${i % 2 ? VIOLET : TEAL}, ${(show * 0.22).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${i % 2 ? VIOLET : TEAL}, ${(show * 0.4).toFixed(3)})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       shape.forEach((idx, k) => {
@@ -205,7 +205,7 @@ const SCENES = {
     const max = Math.max(w, h) * 0.45;
     ctx.lineWidth = 1;
     for (let r = 60; r < max; r += 60) {
-      ctx.strokeStyle = `rgba(${TEAL}, 0.08)`;
+      ctx.strokeStyle = `rgba(${TEAL}, 0.15)`;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -213,7 +213,7 @@ const SCENES = {
     const sweep = (t * 0.9) % (Math.PI * 2);
     for (let k = 0; k < 24; k += 1) {
       const a = sweep - k * 0.03;
-      ctx.strokeStyle = `rgba(${TEAL}, ${(0.22 * (1 - k / 24)).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${TEAL}, ${(0.38 * (1 - k / 24)).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(a) * max, cy + Math.sin(a) * max);
@@ -226,7 +226,7 @@ const SCENES = {
       if (since < 0) since += Math.PI * 2;
       const a = Math.max(0, 1 - since / 2.5);
       if (a <= 0) return;
-      ctx.fillStyle = `rgba(${VIOLET}, ${(a * 0.7).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${VIOLET}, ${(a * 0.95).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 2.5, 0, Math.PI * 2);
       ctx.fill();

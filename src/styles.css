@@ -682,9 +682,9 @@ ol {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--page-bg, var(--bg));
   border: 2px solid var(--border-strong);
-  box-shadow: 0 0 0 5px var(--bg);
+  box-shadow: 0 0 0 5px var(--page-bg, var(--bg));
   z-index: 1;
   transition: border-color 0.5s ease 0.2s, background 0.5s ease 0.2s, box-shadow 0.5s ease 0.2s;
 }
@@ -692,18 +692,18 @@ ol {
 .timeline__item.is-visible .timeline__dot {
   border-color: var(--accent);
   /* the soft tint sits on a solid base, so the timeline line can't show through */
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg);
-  box-shadow: 0 0 0 5px var(--bg), 0 0 18px 2px rgba(94, 234, 212, 0.45);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--page-bg, var(--bg));
+  box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 18px 2px rgba(94, 234, 212, 0.45);
   animation: dot-pulse 3.2s ease-in-out 1s infinite;
 }
 
 @keyframes dot-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 5px var(--bg), 0 0 14px 1px rgba(94, 234, 212, 0.3);
+    box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 14px 1px rgba(94, 234, 212, 0.3);
   }
   50% {
-    box-shadow: 0 0 0 5px var(--bg), 0 0 24px 4px rgba(94, 234, 212, 0.55);
+    box-shadow: 0 0 0 5px var(--page-bg, var(--bg)), 0 0 24px 4px rgba(94, 234, 212, 0.55);
   }
 }
 
@@ -1271,6 +1271,62 @@ ol {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background-color: var(--page-bg, var(--bg));
+  transition: background-color 1.2s ease;
+}
+
+/* each section gets its own base colour and light */
+:root[data-scene="about"] {
+  --page-bg: #061a1c;
+}
+
+:root[data-scene="experience"] {
+  --page-bg: #0e1030;
+}
+
+:root[data-scene="skills"] {
+  --page-bg: #04201b;
+}
+
+:root[data-scene="projects"] {
+  --page-bg: #1b0d2e;
+}
+
+:root[data-scene="notes"] {
+  --page-bg: #101624;
+}
+
+:root[data-scene="education"] {
+  --page-bg: #0a1730;
+}
+
+:root[data-scene="contact"] {
+  --page-bg: #051c22;
+}
+
+.aurora__band {
+  transition: filter 1.2s ease, opacity 1.2s ease;
+}
+
+:root[data-scene="about"] .aurora__band--2,
+:root[data-scene="contact"] .aurora__band--2 {
+  filter: hue-rotate(-60deg);
+}
+
+:root[data-scene="experience"] .aurora__band {
+  filter: hue-rotate(50deg) saturate(1.3);
+}
+
+:root[data-scene="skills"] .aurora__band {
+  filter: hue-rotate(-30deg) saturate(1.4);
+}
+
+:root[data-scene="projects"] .aurora__band {
+  filter: hue-rotate(110deg) saturate(1.5);
+}
+
+:root[data-scene="education"] .aurora__band {
+  filter: hue-rotate(30deg);
 }
 
 .aurora__band {
@@ -1506,6 +1562,11 @@ main,
   .aurora__band {
     animation: none;
     translate: none;
+  }
+
+  .aurora,
+  .aurora__band {
+    transition: none;
   }
 
   html {
