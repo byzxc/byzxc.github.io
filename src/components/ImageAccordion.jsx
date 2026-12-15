@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 
 // Screenshots shown as slim panels side by side. The one you point at, focus
-// or click opens wide; the rest stay as slivers you can still see.
+// or click opens wide; the rest stay as slivers you can still see. Hovering
+// the open one splits it into floating layers.
 export default function ImageAccordion({ name, images }) {
   const [active, setActive] = useState(0);
   const [failed, setFailed] = useState({});
@@ -42,7 +43,15 @@ export default function ImageAccordion({ name, images }) {
           onMouseEnter={() => setActive(i)}
           onFocus={() => setActive(i)}
         >
-          <img src={src} alt="" loading="lazy" onError={() => markFailed(src)} />
+          {/* three copies of the shot, each showing one band; pointing at the
+              open shot pulls the bands apart into an exploded view */}
+          <span className="explode" aria-hidden="true">
+            {[1, 2, 3].map((layer) => (
+              <span key={layer} className={`explode__layer explode__layer--${layer}`}>
+                <img src={src} alt="" loading="lazy" onError={layer === 1 ? () => markFailed(src) : undefined} />
+              </span>
+            ))}
+          </span>
           <span className="accordion__index mono" aria-hidden="true">
             {String(i + 1).padStart(2, "0")}
           </span>

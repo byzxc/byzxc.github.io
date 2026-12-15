@@ -978,6 +978,62 @@ ol {
   color: var(--accent);
 }
 
+/* Exploded view on the open screenshot */
+.accordion__panel {
+  perspective: 900px;
+}
+
+.explode,
+.explode__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.explode {
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explode__layer {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+}
+
+.explode__layer--1 img {
+  clip-path: inset(0 0 66.5% 0);
+}
+
+.explode__layer--2 img {
+  clip-path: inset(33.4% 0 33.4% 0);
+}
+
+.explode__layer--3 img {
+  clip-path: inset(66.5% 0 0 0);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .accordion__panel.is-active:hover {
+    background: radial-gradient(circle at 50% 50%, rgba(94, 234, 212, 0.18), #000 70%);
+  }
+
+  .accordion__panel.is-active:hover .explode {
+    transform: scale(0.8) rotateX(24deg) rotateZ(-5deg);
+    transition-delay: 0.25s;
+  }
+
+  .accordion__panel.is-active:hover .explode__layer {
+    transition-delay: 0.25s;
+    filter: drop-shadow(0 0 1px rgba(94, 234, 212, 0.9));
+  }
+
+  .accordion__panel.is-active:hover .explode__layer--1 {
+    transform: translate3d(-10px, -22px, 60px);
+  }
+
+  .accordion__panel.is-active:hover .explode__layer--3 {
+    transform: translate3d(10px, 22px, -60px);
+  }
+}
+
 .accordion--empty {
   display: grid;
   min-height: 270px;
@@ -1184,6 +1240,27 @@ ol {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Section scenes: a faint pattern behind each section ------------------- */
+.section {
+  position: relative;
+}
+
+.section > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.section-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
 }
 
 /* Aurora: drifting light behind the dot field ----------------------------- */

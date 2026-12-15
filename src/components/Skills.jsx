@@ -4,7 +4,7 @@ import { skills } from "../data/profile";
 
 export default function Skills() {
   return (
-    <Section id="skills" kicker="Skills" title="What I work with">
+    <Section id="skills" scene="hex" kicker="Skills" title="What I work with">
       <div className="skills">
         {skills.map((s) => (
           <div className="card skills__group reveal" key={s.group}>
