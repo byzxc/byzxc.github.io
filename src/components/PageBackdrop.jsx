@@ -8,9 +8,18 @@ import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 // crosses the screen. One still frame for reduced motion.
 
 const CELL = 26;
-const IDLE_FPS = 20;
-const BUSY_FPS = 45;
-const GLYPHS = ["·", "·", "+", "×", "∘"];
+const IDLE_FPS = 24;
+const BUSY_FPS = 40;
+// glyph shapes, drawn once into a sprite sheet so each frame only copies pixels
+const SHAPES = ["·", "+", "×", "∘"];
+const PATTERN = [0, 0, 1, 2, 3]; // which shape each cell uses, by position
+const PLUS = 1;
+const SPRITE = 18; // css px per sprite cell
+// four colour steps from teal on the left to violet on the right
+const TINTS = [0, 1, 2, 3].map((i) => {
+  const mix = i / 3;
+  return `rgb(${Math.round(94 + 35 * mix)}, ${Math.round(234 - 94 * mix)}, ${Math.round(212 + 36 * mix)})`;
+});
 const RIPPLE_SPEED = 520; // px a second
 const RIPPLE_LIFE = 1.6; // seconds
 const MAX_RIPPLES = 5;
@@ -39,16 +48,35 @@ export default function PageBackdrop() {
     let scrollSpeed = 0;
     let nextStar = 2 + Math.random() * 4;
 
+    let dpr = 1;
+    const sprite = document.createElement("canvas");
+    const buildSprite = () => {
+      const size = Math.round(SPRITE * dpr);
+      sprite.width = size * SHAPES.length;
+      sprite.height = size * TINTS.length;
+      const sctx = sprite.getContext("2d");
+      if (!sctx) return;
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sctx.font = '13px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+      sctx.textAlign = "center";
+      sctx.textBaseline = "middle";
+      TINTS.forEach((tint, row) => {
+        sctx.fillStyle = tint;
+        SHAPES.forEach((shape, col) => {
+          sctx.fillText(shape, col * SPRITE + SPRITE / 2, row * SPRITE + SPRITE / 2);
+        });
+      });
+    };
+
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // the dots are faint, so 1.5x is plenty even on sharp screens
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.font = '13px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      buildSprite();
     };
 
     const spawnStar = () => {
@@ -103,6 +131,7 @@ export default function PageBackdrop() {
         if (t - ripples[i].start > RIPPLE_LIFE) ripples.splice(i, 1);
       }
       const streak = Math.min(1, Math.abs(scrollSpeed) / 2500);
+      const spriteSize = Math.round(SPRITE * dpr);
       const scroll = window.scrollY * 0.35;
       const offset = scroll % CELL;
       const firstRow = Math.floor(scroll / CELL);
@@ -143,21 +172,30 @@ export default function PageBackdrop() {
           if (streak > 0.12) a *= 1 + streak * 0.8;
           if (a < 0.025) continue;
 
-          const mix = Math.min(1, Math.max(0, x / width));
-          const red = Math.round(94 + 35 * mix);
-          const green = Math.round(234 - 94 * mix);
-          const blue = Math.round(212 + 36 * mix);
-          ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${Math.min(a, 0.75).toFixed(3)})`;
+          const tint = Math.min(TINTS.length - 1, Math.max(0, Math.floor((x / width) * TINTS.length)));
+          ctx.globalAlpha = Math.min(a, 0.75);
           if (streak > 0.12) {
             // a fast scroll stretches each dot into a short vertical streak
             const len = 3 + streak * 18;
+            ctx.fillStyle = TINTS[tint];
             ctx.fillRect(x + px - 0.7, y + py - len / 2, 1.4, len);
           } else {
-            const g = GLYPHS[Math.abs((c * 7 + gy * 13) % GLYPHS.length)];
-            ctx.fillText(glow > 0.35 || ring > 0.35 ? "+" : g, x + px, y + py);
+            const shape = glow > 0.35 || ring > 0.35 ? PLUS : PATTERN[Math.abs((c * 7 + gy * 13) % PATTERN.length)];
+            ctx.drawImage(
+              sprite,
+              shape * spriteSize,
+              tint * spriteSize,
+              spriteSize,
+              spriteSize,
+              x + px - SPRITE / 2,
+              y + py - SPRITE / 2,
+              SPRITE,
+              SPRITE
+            );
           }
         }
       }
+      ctx.globalAlpha = 1;
       drawStars();
     };
 
@@ -167,7 +205,7 @@ export default function PageBackdrop() {
         last = 0;
         return;
       }
-      const busy = ripples.length > 0 || stars.length > 0 || Math.abs(scrollSpeed) > 200;
+      const busy = ripples.length > 0 || stars.length > 0;
       if (last && now - last < 1000 / (busy ? BUSY_FPS : IDLE_FPS)) return;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / IDLE_FPS;
       t += dt;
@@ -184,6 +222,15 @@ export default function PageBackdrop() {
 
     resize();
     draw();
+    let alive = true;
+    // rebuild the sprite once the mono font has loaded, so the glyphs match the page
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!alive) return;
+        buildSprite();
+        draw();
+      });
+    }
     const onResize = () => {
       resize();
       draw();
@@ -193,6 +240,7 @@ export default function PageBackdrop() {
       const onScrollStill = () => draw();
       window.addEventListener("scroll", onScrollStill, { passive: true });
       return () => {
+        alive = false;
         window.removeEventListener("resize", onResize);
         window.removeEventListener("scroll", onScrollStill);
       };
@@ -222,6 +270,7 @@ export default function PageBackdrop() {
     frame = window.requestAnimationFrame(loop);
 
     return () => {
+      alive = false;
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointerdown", onDown);

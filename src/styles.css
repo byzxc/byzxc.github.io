@@ -1259,8 +1259,6 @@ ol {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
 }
 
 /* Aurora: drifting light behind the dot field ----------------------------- */
@@ -1304,30 +1302,11 @@ ol {
   --page-bg: #051c22;
 }
 
-.aurora__band {
-  transition: filter 1.2s ease, opacity 1.2s ease;
-}
 
-:root[data-scene="about"] .aurora__band--2,
-:root[data-scene="contact"] .aurora__band--2 {
-  filter: hue-rotate(-60deg);
-}
 
-:root[data-scene="experience"] .aurora__band {
-  filter: hue-rotate(50deg) saturate(1.3);
-}
 
-:root[data-scene="skills"] .aurora__band {
-  filter: hue-rotate(-30deg) saturate(1.4);
-}
 
-:root[data-scene="projects"] .aurora__band {
-  filter: hue-rotate(110deg) saturate(1.5);
-}
 
-:root[data-scene="education"] .aurora__band {
-  filter: hue-rotate(30deg);
-}
 
 .aurora__band {
   position: absolute;
@@ -1564,8 +1543,7 @@ main,
     translate: none;
   }
 
-  .aurora,
-  .aurora__band {
+  .aurora {
     transition: none;
   }
 

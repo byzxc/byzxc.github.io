@@ -9,7 +9,7 @@ import { prefersReducedMotion } from "../lib/motion";
 
 const TEAL = "94, 234, 212";
 const VIOLET = "129, 140, 248";
-const FPS = 30;
+const FPS = 24;
 
 // small seeded random, so a scene looks the same on every visit
 function seeded(seed) {
@@ -21,6 +21,24 @@ function seeded(seed) {
     x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// Parts of a scene that never move are painted once into an offscreen canvas
+// and copied in each frame, which is far cheaper than redrawing every line.
+function cached(state, key, w, h, paint) {
+  const dpr = state.dpr || 1;
+  const hit = state[key];
+  if (hit && hit.w === w && hit.h === h && hit.dpr === dpr) return hit.canvas;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * dpr));
+  canvas.height = Math.max(1, Math.round(h * dpr));
+  const cctx = canvas.getContext("2d");
+  if (cctx) {
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(cctx);
+  }
+  state[key] = { canvas, w, h, dpr };
+  return canvas;
 }
 
 function makeNodes(count, seed) {
@@ -100,56 +118,74 @@ const SCENES = {
     });
   },
 
-  hex(ctx, w, h, t) {
+  hex(ctx, w, h, t, state) {
     const size = 30;
     const hw = Math.sqrt(3) * size;
     const vh = size * 1.5;
     const rows = Math.ceil(h / vh) + 1;
     const cols = Math.ceil(w / hw) + 1;
+    const path = (c2, x, y) => {
+      c2.beginPath();
+      for (let k = 0; k < 6; k += 1) {
+        const ang = (Math.PI / 3) * k + Math.PI / 6;
+        const px = x + (size - 2) * Math.cos(ang);
+        const py = y + (size - 2) * Math.sin(ang);
+        if (k === 0) c2.moveTo(px, py);
+        else c2.lineTo(px, py);
+      }
+      c2.closePath();
+    };
+    const base = cached(state, "hexBase", w, h, (c2) => {
+      c2.strokeStyle = `rgba(${TEAL}, 0.09)`;
+      c2.lineWidth = 1;
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          path(c2, c * hw + (r % 2 ? hw / 2 : 0), r * vh);
+          c2.stroke();
+        }
+      }
+    });
+    ctx.drawImage(base, 0, 0, w, h);
+    ctx.lineWidth = 1;
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
-        const x = c * hw + (r % 2 ? hw / 2 : 0);
-        const y = r * vh;
         const wave = Math.sin(t * 0.9 + c * 0.55 + r * 0.8) * Math.sin(t * 0.4 - c * 0.23 + r * 0.31);
         const lit = Math.max(0, wave) ** 6;
-        ctx.beginPath();
-        for (let k = 0; k < 6; k += 1) {
-          const ang = (Math.PI / 3) * k + Math.PI / 6;
-          const px = x + (size - 2) * Math.cos(ang);
-          const py = y + (size - 2) * Math.sin(ang);
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.strokeStyle = `rgba(${TEAL}, ${(0.09 + lit * 0.45).toFixed(3)})`;
-        ctx.lineWidth = 1;
+        if (lit < 0.05) continue;
+        path(ctx, c * hw + (r % 2 ? hw / 2 : 0), r * vh);
+        ctx.strokeStyle = `rgba(${TEAL}, ${(lit * 0.45).toFixed(3)})`;
         ctx.stroke();
-        if (lit > 0.05) {
-          ctx.fillStyle = `rgba(${(c + r) % 3 ? TEAL : VIOLET}, ${(lit * 0.16).toFixed(3)})`;
-          ctx.fill();
-        }
+        ctx.fillStyle = `rgba(${(c + r) % 3 ? TEAL : VIOLET}, ${(lit * 0.16).toFixed(3)})`;
+        ctx.fill();
       }
     }
   },
 
-  grid(ctx, w, h, t) {
+  grid(ctx, w, h, t, state) {
     const horizon = h * 0.42;
     const cx = w / 2;
     const depth = h - horizon;
-    ctx.lineWidth = 1;
-    // lines running toward the horizon
-    for (let i = -16; i <= 16; i += 1) {
-      const bx = cx + i * (w / 12);
-      const grad = ctx.createLinearGradient(0, horizon, 0, h);
+    const base = cached(state, "gridBase", w, h, (c2) => {
+      c2.lineWidth = 1;
+      const grad = c2.createLinearGradient(0, horizon, 0, h);
       grad.addColorStop(0, `rgba(${VIOLET}, 0)`);
       grad.addColorStop(1, `rgba(${VIOLET}, 0.32)`);
-      ctx.strokeStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(cx + i * 6, horizon);
-      ctx.lineTo(bx, h);
-      ctx.stroke();
-    }
+      c2.strokeStyle = grad;
+      c2.beginPath();
+      for (let i = -16; i <= 16; i += 1) {
+        c2.moveTo(cx + i * 6, horizon);
+        c2.lineTo(cx + i * (w / 12), h);
+      }
+      c2.stroke();
+      const glow = c2.createRadialGradient(cx, horizon, 0, cx, horizon, w * 0.35);
+      glow.addColorStop(0, `rgba(${TEAL}, 0.16)`);
+      glow.addColorStop(1, `rgba(${TEAL}, 0)`);
+      c2.fillStyle = glow;
+      c2.fillRect(0, 0, w, h);
+    });
+    ctx.drawImage(base, 0, 0, w, h);
     // cross lines that roll toward you
+    ctx.lineWidth = 1;
     const shift = (t * 0.35) % 1;
     for (let k = 0; k < 14; k += 1) {
       const z = (k + shift) / 14;
@@ -160,11 +196,6 @@ const SCENES = {
       ctx.lineTo(w, y);
       ctx.stroke();
     }
-    const glow = ctx.createRadialGradient(cx, horizon, 0, cx, horizon, w * 0.35);
-    glow.addColorStop(0, `rgba(${TEAL}, 0.16)`);
-    glow.addColorStop(1, `rgba(${TEAL}, 0)`);
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
   },
 
   constellation(ctx, w, h, t, state) {
@@ -203,13 +234,17 @@ const SCENES = {
     const cx = w > 760 ? w * 0.78 : w * 0.5;
     const cy = h * 0.5;
     const max = Math.max(w, h) * 0.45;
+    const rings = cached(state, "radarRings", w, h, (c2) => {
+      c2.lineWidth = 1;
+      c2.strokeStyle = `rgba(${TEAL}, 0.15)`;
+      for (let r = 60; r < max; r += 60) {
+        c2.beginPath();
+        c2.arc(cx, cy, r, 0, Math.PI * 2);
+        c2.stroke();
+      }
+    });
+    ctx.drawImage(rings, 0, 0, w, h);
     ctx.lineWidth = 1;
-    for (let r = 60; r < max; r += 60) {
-      ctx.strokeStyle = `rgba(${TEAL}, 0.15)`;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
     const sweep = (t * 0.9) % (Math.PI * 2);
     for (let k = 0; k < 24; k += 1) {
       const a = sweep - k * 0.03;
@@ -255,16 +290,32 @@ export default function SectionScene({ kind }) {
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // faint lines don't need a sharp canvas, and a smaller one is much cheaper
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      state.dpr = dpr;
       width = rect.width;
       height = rect.height;
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    let fade = null;
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
       drawScene(ctx, width, height, t, state);
+      // fade the top and bottom edges so scenes melt into the next section
+      if (!fade || fade.h !== height) {
+        const g = ctx.createLinearGradient(0, 0, 0, height);
+        g.addColorStop(0, "rgba(0, 0, 0, 0)");
+        g.addColorStop(0.18, "rgba(0, 0, 0, 1)");
+        g.addColorStop(0.82, "rgba(0, 0, 0, 1)");
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        fade = { g, h: height };
+      }
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = fade.g;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "source-over";
     };
     const loop = (now) => {
       frame = 0;
