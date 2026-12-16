@@ -6,7 +6,7 @@ import { GitHubIcon, LinkedInIcon } from "./Icons";
 
 export default function Contact() {
   return (
-    <Section id="contact" kicker="Contact" title="Let's talk">
+    <Section id="contact" scene="radar" kicker="Contact" title="Let's talk">
       <div className="contact card reveal">
         <p className="contact__text">
           I'm open to conversations about backend systems, AI agent platforms, or a role you think I'd be a good fit for.

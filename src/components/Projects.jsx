@@ -45,7 +45,7 @@ function Project({ p }) {
 
 export default function Projects() {
   return (
-    <Section id="projects" kicker="Projects" title="Games I produced at DigiPen">
+    <Section id="projects" scene="grid" kicker="Projects" title="Games I produced at DigiPen">
       <p className="section__lead reveal">
         Two student games built on custom C++ engines, where I was the producer and also wrote engine and gameplay
         code.

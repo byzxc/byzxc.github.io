@@ -1242,6 +1242,26 @@ ol {
   gap: 8px;
 }
 
+/* Section scenes: a faint pattern behind each section ------------------- */
+.section {
+  position: relative;
+}
+
+.section > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.section-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.65;
+}
+
 /* Aurora: drifting light behind the dot field ----------------------------- */
 .aurora {
   --aurora-progress: 0;
@@ -1320,27 +1340,7 @@ ol {
   animation-duration: 31s;
 }
 
-.aurora__band--3 {
-  width: 80vmax;
-  height: 36vmax;
-  left: 10vw;
-  bottom: -22vmax;
-  background: radial-gradient(closest-side, rgba(45, 212, 191, 0.18), rgba(56, 189, 248, 0.06) 60%, transparent);
-  translate: calc(var(--aurora-progress) * -20vw) 0;
-  animation-name: aurora-drift-3;
-  animation-duration: 37s;
-}
 
-.aurora__band--4 {
-  width: 38vmax;
-  height: 26vmax;
-  left: 30vw;
-  top: 38vh;
-  background: radial-gradient(closest-side, rgba(192, 132, 252, 0.16), transparent);
-  translate: calc(var(--aurora-progress) * 18vw) calc(var(--aurora-progress) * -20vh);
-  animation-name: aurora-drift-4;
-  animation-duration: 19s;
-}
 
 @keyframes aurora-drift-1 {
   from {
@@ -1360,25 +1360,7 @@ ol {
   }
 }
 
-@keyframes aurora-drift-3 {
-  from {
-    transform: translate(0, 0) rotate(4deg) scale(1);
-  }
-  to {
-    transform: translate(-10vw, -12vh) rotate(-8deg) scale(1.2);
-  }
-}
 
-@keyframes aurora-drift-4 {
-  from {
-    transform: translate(-12vw, 6vh) scale(0.85);
-    opacity: 0.6;
-  }
-  to {
-    transform: translate(14vw, -10vh) scale(1.2);
-    opacity: 1;
-  }
-}
 
 /* Living page ------------------------------------------------------------ */
 .backdrop {

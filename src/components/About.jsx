@@ -6,7 +6,7 @@ import ParticlePortrait from "./ParticlePortrait";
 
 export default function About() {
   return (
-    <Section id="about" kicker="About" title="Backend engineer, now building AI agent platforms">
+    <Section id="about" scene="orbits" kicker="About" title="Backend engineer, now building AI agent platforms">
       <div className="about">
         <div className="about__text reveal">
           {about.map((p) => (
