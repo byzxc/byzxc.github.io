@@ -4,7 +4,7 @@ import { education } from "../data/profile";
 
 export default function Education() {
   return (
-    <Section id="education" kicker="Education" title="Where I studied">
+    <Section id="education" scene="constellation" kicker="Education" title="Where I studied">
       <div className="education">
         {education.map((e) => (
           <div className="card education__item reveal" key={e.school}>
