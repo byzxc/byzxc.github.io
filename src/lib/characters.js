@@ -1,13 +1,8 @@
-// The cartoon characters that float over the background landscape.
-//
-// Two sets are here so they can be compared: "kenney" uses six characters
-// from Kenney's Shape Characters pack (CC0, www.kenney.nl), and "mascot" is
-// an original little character drawn in code in the site's own colours.
-// Both are laid out the same way on a sheet of 160 px cells: row 0 holds
-// the bodies, row 1 the left hands, row 2 the right hands, and row 3 the
-// shadow in its first cell.
+// The cartoon mascots that float over the background landscape: an original
+// little character drawn in code in the site's own colours, in six variants.
+// They are laid out on a sheet of 160 px cells: row 0 holds the bodies, row 1
+// the left hands, row 2 the right hands, and row 3 the shadow in its first cell.
 
-export const CHARACTER_SET = "kenney";
 export const CELL = 160;
 export const CHARACTER_COUNT = 6;
 

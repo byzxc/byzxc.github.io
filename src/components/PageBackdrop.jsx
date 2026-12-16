@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
-import { CHARACTER_SET, CELL, buildMascotSheet } from "../lib/characters";
-import kenneySheet from "../assets/kenney-characters.png";
+import { buildMascotSheet } from "../lib/characters";
 
 // A 3D landscape of dots behind the whole page. It fills the lower part of
 // the screen, rolls in slow waves, and you glide forward over it as you
@@ -88,18 +87,8 @@ export default function PageBackdrop() {
       return { gx: ((px - width / 2) * z) / focal + camX, gz: z - NEAR + camZ };
     };
 
-    // the characters' sprite sheet: Kenney's picture, or the mascot drawn in code
-    let sheet = null;
-    if (CHARACTER_SET === "mascot") {
-      sheet = buildMascotSheet(2);
-    } else {
-      const img = new window.Image();
-      img.onload = () => {
-        sheet = { image: img, cell: CELL };
-        if (still) draw();
-      };
-      img.src = kenneySheet;
-    }
+    // the mascots' sprite sheet, drawn once in code
+    const sheet = buildMascotSheet(2);
     const jumps = FLOATERS.map(() => -10);
     const hits = [];
 
@@ -114,7 +103,6 @@ export default function PageBackdrop() {
 
     const drawFloaters = () => {
       hits.length = 0;
-      if (!sheet) return;
       const placed = FLOATERS.map((f, i) => {
         // where it is along the way, wrapped so one that passes you comes round again far ahead
         const z = NEAR - 5 + ((((f.z - camZ) % SPAN) + SPAN) % SPAN);
