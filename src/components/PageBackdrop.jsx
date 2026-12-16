@@ -4,8 +4,9 @@ import { buildMascotSheet } from "../lib/characters";
 
 // A 3D landscape of dots behind the whole page. It fills the lower part of
 // the screen, rolls in slow waves, and you glide forward over it as you
-// scroll. Cartoon characters float above it, waving, each with a shadow on
-// the ground below, and drift past as you scroll. Clicking one makes it jump
+// scroll. Cartoon mascots fly across the screen above it, waving, each with a
+// shadow on the ground below; one that leaves on one side comes back on the
+// other, and scrolling pushes them along a little. Clicking one makes it jump
 // and spin. Moving the pointer turns the view a little, and a click on the
 // ground sends a wave across it. One still frame for reduced motion.
 
@@ -18,18 +19,17 @@ const FPS = 24;
 const RIPPLE_SPEED = 11; // ground units a second
 const RIPPLE_LIFE = 2.2; // seconds
 const MAX_RIPPLES = 4;
-// the floating characters: which one, where (x across, y up from the
-// ground, z along the way) and how big
+// the flying mascots: which one, how far away (z), how high above the
+// ground (y), how big, how fast across (units a second, minus for leftward)
+// and where along the way each one starts (0 to 1)
 const FLOATERS = [
-  { who: 0, x: -11, y: 6.5, z: 4, size: 2.4 },
-  { who: 1, x: 13, y: 4.8, z: 11, size: 2 },
-  { who: 2, x: -16, y: 4.2, z: 18, size: 2.4 },
-  { who: 3, x: 9, y: 8, z: 25, size: 2 },
-  { who: 4, x: -7, y: 9.5, z: 32, size: 1.9 },
-  { who: 5, x: 18, y: 6, z: 39, size: 2.2 },
-  { who: 0, x: -20, y: 7, z: 46, size: 2.6 },
+  { who: 0, z: 9, y: 6.2, size: 2.3, speed: 4.2, start: 0.1 },
+  { who: 1, z: 14, y: 5, size: 2, speed: -3.4, start: 0.55 },
+  { who: 2, z: 19, y: 7.5, size: 2.3, speed: 5, start: 0.3 },
+  { who: 3, z: 24, y: 4.6, size: 2, speed: -4.4, start: 0.85 },
+  { who: 4, z: 29, y: 8.5, size: 2.2, speed: 3.8, start: 0.65 },
+  { who: 5, z: 34, y: 6, size: 2.4, speed: -5.2, start: 0.2 },
 ];
-const SPAN = 50; // the characters repeat every 50 rows, so they keep coming
 const JUMP_TIME = 0.9; // seconds
 // four colour steps from teal on the left to violet on the right
 const TINTS = [0, 1, 2, 3].map((i) => {
@@ -104,35 +104,36 @@ export default function PageBackdrop() {
     const drawFloaters = () => {
       hits.length = 0;
       const placed = FLOATERS.map((f, i) => {
-        // where it is along the way, wrapped so one that passes you comes round again far ahead
-        const z = NEAR - 5 + ((((f.z - camZ) % SPAN) + SPAN) % SPAN);
-        const near = Math.min(1, Math.max(0, (z - NEAR + 3) / 3));
-        const far = Math.min(1, Math.max(0, (NEAR + SPAN - 5 - z) / 14));
-        return { f, i, z, fade: near * far };
+        // fly across, wrapping round just past the edges of the screen
+        const z = NEAR - 3 + f.z;
+        const span = (width * z) / focal + f.size * 3;
+        const along = f.start * span + f.speed * t + Math.sign(f.speed) * window.scrollY * 0.008;
+        const gx = camX - span / 2 + (((along % span) + span) % span);
+        return { f, i, z, gx };
       });
       placed.sort((a, b) => b.z - a.z);
-      placed.forEach(({ f, i, z, fade }) => {
-        if (fade < 0.02 || z < 2) return;
+      placed.forEach(({ f, i, z, gx }) => {
         const jp = Math.min(1, Math.max(0, (t - jumps[i]) / JUMP_TIME));
         const hop = jp < 1 ? Math.sin(Math.PI * jp) * 1.8 : 0;
         const spin = jp < 1 ? jp * Math.PI * 2 : 0;
-        const bob = Math.sin(t * 1.1 + i * 1.7) * 0.4;
+        const bob = Math.sin(t * 1.1 + i * 1.7) * 0.7;
         const lift = f.y + bob + hop;
         const scale = focal / z;
         const d = f.size * scale;
-        const x = width / 2 + (f.x - camX) * scale;
+        const x = width / 2 + (gx - camX) * scale;
         const y = horizon + (CAM_H - lift) * scale;
         if (x < -d * 2 || x > width + d * 2 || y < -d * 2 || y > height + d * 2) return;
 
         // a shadow on the ground right below, smaller and fainter the higher it floats
-        const groundY = ground(f.x, z - NEAR + camZ);
+        const groundY = ground(gx, z - NEAR + camZ);
         const sy = horizon + (CAM_H - groundY) * scale;
         const away = Math.max(0, lift - groundY);
-        ctx.globalAlpha = fade * Math.max(0.15, 0.75 - away * 0.06);
+        ctx.globalAlpha = Math.max(0.15, 0.75 - away * 0.06);
         sprite(0, 3, x, sy, d * Math.max(0.5, 1.1 - away * 0.05), 0);
 
-        ctx.globalAlpha = fade * 0.92;
-        const tilt = Math.sin(t * 0.9 + i) * 0.08 + spin;
+        ctx.globalAlpha = 0.92;
+        // lean into the way it flies
+        const tilt = Math.sign(f.speed) * 0.14 + Math.sin(t * 0.9 + i) * 0.06 + spin;
         const hand = d * 0.42;
         const wave = Math.sin(t * 2.6 + i * 2.1);
         // hands float beside the body, one waving
