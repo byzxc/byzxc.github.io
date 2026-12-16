@@ -78,3 +78,7 @@ npm start
 `.github/workflows/deploy.yml` builds the site on every push and pull request to `master`.
 Only a push to `master` (for example, merging a pull request) deploys the build to the `gh-pages` branch,
 so pull requests never change the live site.
+
+## Credits
+
+The floating characters in the background come from [Shape Characters](https://www.kenney.nl/assets/shape-characters) by Kenney (CC0).

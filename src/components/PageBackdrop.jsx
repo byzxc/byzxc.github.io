@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
-import { SHAPES, SHAPE_TINTS, drawSolid } from "../lib/solids";
+import { CHARACTER_SET, CELL, buildMascotSheet } from "../lib/characters";
+import kenneySheet from "../assets/kenney-characters.png";
 
 // A 3D landscape of dots behind the whole page. It fills the lower part of
 // the screen, rolls in slow waves, and you glide forward over it as you
-// scroll. Glass shapes (a cube, crystals, gems, a pyramid, rings) float
-// above it, turning slowly and drifting past. Moving the pointer turns the
-// view a little, and a click sends a wave out across the ground. One still
-// frame for reduced motion.
+// scroll. Cartoon characters float above it, waving, each with a shadow on
+// the ground below, and drift past as you scroll. Clicking one makes it jump
+// and spin. Moving the pointer turns the view a little, and a click on the
+// ground sends a wave across it. One still frame for reduced motion.
 
 const COLS = 128; // dots across
 const ROWS = 34; // rows into the distance
@@ -18,18 +19,19 @@ const FPS = 24;
 const RIPPLE_SPEED = 11; // ground units a second
 const RIPPLE_LIFE = 2.2; // seconds
 const MAX_RIPPLES = 4;
-// the floating shapes: which shape, which colour, where (x across, y up from
-// the ground, z along the way), how big, and how fast each one turns
+// the floating characters: which one, where (x across, y up from the
+// ground, z along the way) and how big
 const FLOATERS = [
-  { shape: 2, tint: 0, x: -11, y: 6.5, z: 4, size: 2.2, spinX: 0.21, spinY: 0.33 },
-  { shape: 0, tint: 1, x: 13, y: 4.5, z: 11, size: 1.7, spinX: 0.27, spinY: -0.22 },
-  { shape: 4, tint: 2, x: -16, y: 3.8, z: 18, size: 2.4, spinX: 0.35, spinY: 0.18 },
-  { shape: 1, tint: 0, x: 9, y: 8, z: 25, size: 1.8, spinX: -0.18, spinY: 0.4 },
-  { shape: 3, tint: 2, x: -7, y: 9.5, z: 32, size: 1.6, spinX: 0.3, spinY: 0.25 },
-  { shape: 2, tint: 1, x: 18, y: 6, z: 39, size: 2, spinX: 0.16, spinY: -0.3 },
-  { shape: 4, tint: 0, x: -20, y: 7, z: 46, size: 2.6, spinX: -0.24, spinY: 0.2 },
+  { who: 0, x: -11, y: 6.5, z: 4, size: 2.4 },
+  { who: 1, x: 13, y: 4.8, z: 11, size: 2 },
+  { who: 2, x: -16, y: 4.2, z: 18, size: 2.4 },
+  { who: 3, x: 9, y: 8, z: 25, size: 2 },
+  { who: 4, x: -7, y: 9.5, z: 32, size: 1.9 },
+  { who: 5, x: 18, y: 6, z: 39, size: 2.2 },
+  { who: 0, x: -20, y: 7, z: 46, size: 2.6 },
 ];
-const SPAN = 50; // the shapes repeat every 50 rows, so they keep coming
+const SPAN = 50; // the characters repeat every 50 rows, so they keep coming
+const JUMP_TIME = 0.9; // seconds
 // four colour steps from teal on the left to violet on the right
 const TINTS = [0, 1, 2, 3].map((i) => {
   const mix = i / 3;
@@ -86,22 +88,72 @@ export default function PageBackdrop() {
       return { gx: ((px - width / 2) * z) / focal + camX, gz: z - NEAR + camZ };
     };
 
-    const project = (p) => [width / 2 + (p[0] * focal) / p[2], horizon - (p[1] * focal) / p[2]];
+    // the characters' sprite sheet: Kenney's picture, or the mascot drawn in code
+    let sheet = null;
+    if (CHARACTER_SET === "mascot") {
+      sheet = buildMascotSheet(2);
+    } else {
+      const img = new window.Image();
+      img.onload = () => {
+        sheet = { image: img, cell: CELL };
+        if (still) draw();
+      };
+      img.src = kenneySheet;
+    }
+    const jumps = FLOATERS.map(() => -10);
+    const hits = [];
+
+    const sprite = (who, row, x, y, d, angle) => {
+      const c = sheet.cell;
+      ctx.save();
+      ctx.translate(x, y);
+      if (angle) ctx.rotate(angle);
+      ctx.drawImage(sheet.image, who * c, row * c, c, c, -d / 2, -d / 2, d, d);
+      ctx.restore();
+    };
 
     const drawFloaters = () => {
+      hits.length = 0;
+      if (!sheet) return;
       const placed = FLOATERS.map((f, i) => {
-        // where it is along the way, wrapped so a shape that passes you comes round again far ahead
+        // where it is along the way, wrapped so one that passes you comes round again far ahead
         const z = NEAR - 5 + ((((f.z - camZ) % SPAN) + SPAN) % SPAN);
-        const near = Math.min(1, Math.max(0, (z - NEAR + 5) / 3));
+        const near = Math.min(1, Math.max(0, (z - NEAR + 3) / 3));
         const far = Math.min(1, Math.max(0, (NEAR + SPAN - 5 - z) / 14));
-        const bob = Math.sin(t * 0.6 + i * 1.7) * 0.5;
-        return { f, i, z, fade: near * far, at: [f.x - camX, f.y + bob - CAM_H, z] };
+        return { f, i, z, fade: near * far };
       });
       placed.sort((a, b) => b.z - a.z);
-      placed.forEach(({ f, i, fade, at }) => {
-        if (fade < 0.02) return;
-        drawSolid(ctx, SHAPES[f.shape], SHAPE_TINTS[f.tint], at, f.size, t * f.spinX + i, t * f.spinY + i * 2, fade, project);
+      placed.forEach(({ f, i, z, fade }) => {
+        if (fade < 0.02 || z < 2) return;
+        const jp = Math.min(1, Math.max(0, (t - jumps[i]) / JUMP_TIME));
+        const hop = jp < 1 ? Math.sin(Math.PI * jp) * 1.8 : 0;
+        const spin = jp < 1 ? jp * Math.PI * 2 : 0;
+        const bob = Math.sin(t * 1.1 + i * 1.7) * 0.4;
+        const lift = f.y + bob + hop;
+        const scale = focal / z;
+        const d = f.size * scale;
+        const x = width / 2 + (f.x - camX) * scale;
+        const y = horizon + (CAM_H - lift) * scale;
+        if (x < -d * 2 || x > width + d * 2 || y < -d * 2 || y > height + d * 2) return;
+
+        // a shadow on the ground right below, smaller and fainter the higher it floats
+        const groundY = ground(f.x, z - NEAR + camZ);
+        const sy = horizon + (CAM_H - groundY) * scale;
+        const away = Math.max(0, lift - groundY);
+        ctx.globalAlpha = fade * Math.max(0.15, 0.75 - away * 0.06);
+        sprite(0, 3, x, sy, d * Math.max(0.5, 1.1 - away * 0.05), 0);
+
+        ctx.globalAlpha = fade * 0.92;
+        const tilt = Math.sin(t * 0.9 + i) * 0.08 + spin;
+        const hand = d * 0.42;
+        const wave = Math.sin(t * 2.6 + i * 2.1);
+        // hands float beside the body, one waving
+        sprite(f.who, 1, x - d * 0.66, y + d * 0.14 + Math.sin(t * 1.9 + i) * d * 0.05, hand, -0.15 + Math.sin(t * 1.4 + i) * 0.12 + spin);
+        sprite(f.who, 0, x, y, d, tilt);
+        sprite(f.who, 2, x + d * 0.66, y + d * (0.02 - 0.08 * wave), hand, 0.1 + wave * 0.45 + spin);
+        hits.push({ i, x, y, r: d * 0.6 });
       });
+      ctx.globalAlpha = 1;
     };
 
     const draw = () => {
@@ -215,6 +267,11 @@ export default function PageBackdrop() {
       view.ty = 0.5;
     };
     const onDown = (e) => {
+      const hit = [...hits].reverse().find((h) => Math.hypot(e.clientX - h.x, e.clientY - h.y) < h.r);
+      if (hit) {
+        if (t - jumps[hit.i] > JUMP_TIME) jumps[hit.i] = t;
+        return;
+      }
       const spot = toGround(e.clientX, e.clientY);
       if (!spot) return;
       if (ripples.length >= MAX_RIPPLES) ripples.shift();
