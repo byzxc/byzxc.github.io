@@ -38,7 +38,7 @@ export default function JourneyBackdrop() {
     const phone = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
     let journey = null;
     try {
-      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75 });
+      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75, lite: phone });
     } catch {
       journey = null;
     }

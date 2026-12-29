@@ -140,8 +140,11 @@ function buildWorld() {
         if (z === "dawn") scatter(items, rnd, a, b, 0.03, 0.09, (x, r) => ({ type: "tree", x, s: 0.03 + r() * 0.03 }));
         if (z === "city") scatter(items, rnd, a, b, 0.012, 0.05, (x, r) => ({ type: "tower", x, w: 0.04 + r() * 0.05, h: 0.12 + r() * r() * 0.3, spire: r() < 0.15, lit: windows(r, 5, 14, 0.18) }));
         if (z === "port") {
-          scatter(items, rnd, a, b, 0.14, 0.24, (x, r) => ({ type: "crane", x, h: 0.16 + r() * 0.05, w: 0.07, lit: true }));
-          scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "containers", x, w: 0.06 + r() * 0.08, rows: 2 + Math.floor(r() * 3), seed: Math.floor(r() * 1e6) }));
+          // the container yard: long blocks of stacked boxes, gantry cranes
+          // straddling them, and tall light masts
+          scatter(items, rnd, a, b, 0.07, 0.1, (x, r) => ({ type: "containers", x, w: 0.08 + r() * 0.05, rows: 3 + Math.floor(r() * 3), seed: Math.floor(r() * 1e6) }));
+          scatter(items, rnd, a, b, 0.2, 0.32, (x, r) => ({ type: "rtg", x, w: 0.11, h: 0.11 + r() * 0.02, seed: r() * 10 }));
+          scatter(items, rnd, a, b, 0.45, 0.7, (x) => ({ type: "mast", x, h: 0.22 }));
         }
         if (z === "sea") items.push({ type: "ship", x: a + (b - a) * 0.45, w: 0.42, h: 0.05, big: true });
         if (z === "campus") {
@@ -153,7 +156,13 @@ function buildWorld() {
       if (li === 3) {
         if (z === "dawn") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.05 }));
         if (z === "city") scatter(items, rnd, a, b, 0.12, 0.3, (x, r) => ({ type: "tower", x, w: 0.07 + r() * 0.06, h: 0.16 + r() * 0.22, lit: windows(r, 7, 24, 0.14) }));
-        if (z === "port") scatter(items, rnd, a, b, 0.09, 0.2, (x, r) => ({ type: "containers", x, w: 0.12 + r() * 0.14, rows: 3 + Math.floor(r() * 3), seed: Math.floor(r() * 1e6) }));
+        if (z === "port") {
+          scatter(items, rnd, a, b, 0.14, 0.2, (x, r) => ({ type: "containers", x, w: 0.14 + r() * 0.08, rows: 3 + Math.floor(r() * 3), seed: Math.floor(r() * 1e6) }));
+          scatter(items, rnd, a, b, 0.4, 0.6, (x, r) => ({ type: "rtg", x, w: 0.2, h: 0.2 + r() * 0.03, seed: r() * 10 }));
+          scatter(items, rnd, a, b, 0.7, 1.0, (x) => ({ type: "mast", x, h: 0.38 }));
+          // prime movers driving between the rows, each on its own stretch
+          scatter(items, rnd, a, b, 0.35, 0.55, (x, r) => ({ type: "truck", x, from: x - 0.3, to: x + 0.3, speed: (r() < 0.5 ? -1 : 1) * (0.02 + r() * 0.02), phase: r(), seed: Math.floor(r() * 1e6) }));
+        }
         if (z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.3, 0.6, (x) => ({ type: "rock", x, w: 0.08, h: 0.03 }));
         if (z === "campus") scatter(items, rnd, a, b, 0.25, 0.5, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.04 }));
       }
@@ -168,7 +177,18 @@ function buildWorld() {
   const rnd = random(7);
   const stars = [];
   for (let i = 0; i < 140; i += 1) stars.push([rnd() * 3, rnd() * HORIZON * 0.85, 0.3 + rnd() * 0.7, rnd() * 6.28]);
-  return { layers, stars };
+  // soft clouds drifting across the sky, each a few puffs
+  const clouds = [];
+  for (let i = 0; i < 9; i += 1) {
+    const puffs = [];
+    const n = 4 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n; k += 1) puffs.push([(k / n - 0.5) * 0.9 + (rnd() - 0.5) * 0.15, (rnd() - 0.5) * 0.25, 0.25 + rnd() * 0.3]);
+    clouds.push({ x: rnd(), y: 0.07 + rnd() * 0.3, w: 0.22 + rnd() * 0.35, speed: 0.004 + rnd() * 0.008, puffs });
+  }
+  // fireflies over the campus lawns at night
+  const flies = [];
+  for (let i = 0; i < 26; i += 1) flies.push([rnd(), 0.72 + rnd() * 0.14, rnd() * 6.28, 0.5 + rnd()]);
+  return { layers, stars, clouds, flies };
 }
 
 // height of the far hills at a point, smooth and varied
@@ -182,6 +202,9 @@ function ridge(x) {
 }
 
 /* drawing ----------------------------------------------------------------- */
+
+// shipping container colours: blue, red, green, orange, grey and brown
+const BOX_COLORS = [[44, 92, 140], [150, 52, 42], [52, 112, 72], [192, 112, 44], [112, 118, 124], [120, 80, 50]];
 
 function glowSprite(doc) {
   const c = doc.createElement("canvas");
@@ -223,6 +246,8 @@ export function createJourney(canvas, options = {}) {
   const glow = glowSprite(doc);
   const grain = grainTile(doc);
   const mascot = options.mascot || null; // { image, cell } sprite sheet
+  const lite = !!options.lite; // phones: fewer clouds and fireflies
+  let now = 0; // the time of the frame being drawn, for things that move
   let width = 1;
   let height = 1;
   let ratio = 1;
@@ -251,7 +276,9 @@ export function createJourney(canvas, options = {}) {
     }
   };
 
-  const drawItem = (it, x, base, col, L, li) => {
+  const drawItem = (it, xAt, baseAt, col, L, li) => {
+    let x = xAt;
+    let base = baseAt;
     const s = H();
     const nightA = L.night;
     ctx.fillStyle = col;
@@ -268,6 +295,8 @@ export function createJourney(canvas, options = {}) {
           const rh = (h * 0.85) / rows;
           ctx.globalCompositeOperation = "lighter";
           for (let k = 0; k < it.lit.length; k += 2) {
+            // now and then a window goes dark or comes on
+            if (((it.lit[k] * 7 + it.lit[k + 1] * 13 + Math.floor(now * 0.25 + it.x * 50)) % 17) === 0) continue;
             const wx = x - w * 0.4 + it.lit[k] * cw + cw * 0.25;
             const wy = base - h + h * 0.08 + it.lit[k + 1] * rh + rh * 0.25;
             light(wx, wy, cw * 0.5, rh * 0.45, L.warm, 0.55 * nightA * (1 - LAYERS[li].haze * 0.6), 0);
@@ -292,9 +321,16 @@ export function createJourney(canvas, options = {}) {
         ctx.lineTo(x - w * 1.3, base - h * 0.72);
         ctx.lineTo(x, base - h * 0.97);
         ctx.fill();
+        // the trolley runs out along the boom and back, lowering its load
+        const run = 0.5 + 0.5 * Math.sin(now * 0.35 + it.x * 40);
+        const tx = x - w * 1.3 + run * w * 2.2;
+        ctx.fillRect(tx - w * 0.08, base - h * 0.74 + leg, w * 0.16, leg * 1.2);
+        ctx.fillRect(tx - 0.5, base - h * 0.72, 1, h * (0.1 + 0.2 * (1 - run)));
+        ctx.fillRect(tx - w * 0.12, base - h * (0.62 - 0.2 * (1 - run)), w * 0.24, h * 0.05);
         if (it.lit && nightA > 0.1) {
           ctx.globalCompositeOperation = "lighter";
-          light(x - 1, base - h - 3, 2, 2, [255, 90, 70], 0.9 * nightA, s * 0.03);
+          const blink = Math.sin(now * 2.4 + it.x * 20) > 0.2 ? 1 : 0.25;
+          light(x - 1, base - h - 3, 2, 2, [255, 90, 70], 0.9 * nightA * blink, s * 0.03);
           light(x - w * 1.35, base - h * 0.74, 2, 2, [255, 200, 120], 0.8 * nightA, s * 0.025);
           ctx.globalCompositeOperation = "source-over";
         }
@@ -310,10 +346,11 @@ export function createJourney(canvas, options = {}) {
           for (let c = 0; c < n; c += 1) {
             if (r > 0 && rnd() < 0.25) continue;
             // a faint tint per box, barely seen through the haze
-            const tint = [[120, 60, 50], [50, 80, 110], [90, 100, 70], [130, 110, 70]][Math.floor(rnd() * 4)];
+            const tint = BOX_COLORS[Math.floor(rnd() * BOX_COLORS.length)];
             ctx.fillStyle = col;
             ctx.fillRect(x - w / 2 + c * cw + 1, base - (r + 1) * ch, cw - 2, ch - 1);
-            ctx.fillStyle = css(tint, 0.12 * (1 - LAYERS[li].haze));
+            // the box colours show by day and fade into silhouette at night
+            ctx.fillStyle = css(tint, (0.1 + 0.3 * (1 - nightA)) * (1 - LAYERS[li].haze));
             ctx.fillRect(x - w / 2 + c * cw + 1, base - (r + 1) * ch, cw - 2, ch - 1);
           }
         }
@@ -322,6 +359,9 @@ export function createJourney(canvas, options = {}) {
       case "ship": {
         const w = it.w * s;
         const h = it.h * s;
+        // ships move slowly along the water and rock a little
+        x += Math.sin(now * 0.04 + it.x * 9) * s * 0.06 * (it.big ? 0.4 : 1);
+        base += Math.sin(now * 0.9 + it.x * 5) * h * 0.04;
         ctx.beginPath();
         ctx.moveTo(x - w / 2, base - h);
         ctx.lineTo(x + w / 2, base - h);
@@ -340,6 +380,65 @@ export function createJourney(canvas, options = {}) {
           if (it.big) for (let k = 0; k < 5; k += 1) light(x + w * 0.24 + k * w * 0.02, base - h * 1.6, 2, 1.5, L.warm, 0.6 * nightA, 0);
           ctx.globalCompositeOperation = "source-over";
         }
+        break;
+      }
+      case "rtg": {
+        // a yard gantry crane straddling a block of boxes, rolling slowly along it
+        const w = it.w * s;
+        const h = it.h * s;
+        const gx = x + Math.sin(now * 0.08 + it.seed) * s * 0.05;
+        const leg = Math.max(1.5, w * 0.045);
+        ctx.fillRect(gx - w / 2, base - h, leg, h);
+        ctx.fillRect(gx + w / 2 - leg, base - h, leg, h);
+        ctx.fillRect(gx - w / 2 - leg, base - h, w + leg * 2, leg * 1.8);
+        ctx.fillRect(gx - w / 2, base - h * 0.5, leg * 2.5, leg);
+        ctx.fillRect(gx + w / 2 - leg * 2.5, base - h * 0.5, leg * 2.5, leg);
+        // its trolley slides across, lifting a box
+        const run = 0.5 + 0.5 * Math.sin(now * 0.5 + it.seed * 3);
+        const tx = gx - w * 0.4 + run * w * 0.8;
+        ctx.fillRect(tx - w * 0.07, base - h + leg * 1.8, w * 0.14, leg * 1.4);
+        const drop = h * (0.25 + 0.25 * Math.sin(now * 0.7 + it.seed));
+        ctx.fillRect(tx - 0.5, base - h + leg * 3, 1, drop);
+        ctx.fillRect(tx - w * 0.12, base - h + leg * 3 + drop, w * 0.24, h * 0.09);
+        ctx.fillStyle = css(BOX_COLORS[Math.floor(it.seed) % BOX_COLORS.length], (0.1 + 0.3 * (1 - nightA)) * (1 - LAYERS[li].haze));
+        ctx.fillRect(tx - w * 0.12, base - h + leg * 3 + drop, w * 0.24, h * 0.09);
+        ctx.fillStyle = col;
+        ctx.globalCompositeOperation = "lighter";
+        light(gx - w / 2 + leg, base - h + leg * 2, 2, 2, [255, 196, 90], 0.7 * Math.max(0.3, nightA), s * 0.03);
+        ctx.globalCompositeOperation = "source-over";
+        break;
+      }
+      case "mast": {
+        // a tall yard light, already on in the late afternoon
+        const h = it.h * s;
+        ctx.fillRect(x - 1.5, base - h, 3, h);
+        ctx.fillRect(x - s * 0.014, base - h, s * 0.028, 3);
+        ctx.globalCompositeOperation = "lighter";
+        const on = Math.max(0.35, nightA);
+        for (let k = -1; k <= 1; k += 1) light(x + k * s * 0.008 - 1.5, base - h + 4, 3, 2, [255, 214, 150], 0.9 * on, s * 0.07);
+        ctx.globalCompositeOperation = "source-over";
+        break;
+      }
+      case "truck": {
+        // a prime mover pulling a box along its stretch of the yard road
+        const len = it.to - it.from;
+        const k = (((now * it.speed) / len + it.phase) % 1 + 1) % 1;
+        const tx = (sx(it.from + k * len, LAYERS[li].p, 0) - sx(it.x, LAYERS[li].p, 0)) + x;
+        const dir = it.speed > 0 ? 1 : -1;
+        const u = s * 0.012;
+        ctx.save();
+        ctx.translate(tx, base);
+        ctx.scale(dir, 1);
+        ctx.fillRect(-u * 5, -u * 1.1, u * 7, u * 0.5); // trailer
+        ctx.fillRect(-u * 4.8, -u * 2.6, u * 6.2, u * 1.5); // its box
+        ctx.fillStyle = css(BOX_COLORS[it.seed % BOX_COLORS.length], (0.1 + 0.3 * (1 - nightA)) * (1 - LAYERS[li].haze));
+        ctx.fillRect(-u * 4.8, -u * 2.6, u * 6.2, u * 1.5);
+        ctx.fillStyle = col;
+        ctx.fillRect(u * 2.2, -u * 2.2, u * 1.8, u * 2.2); // cab
+        ctx.fillRect(-u * 5, -u * 0.7, u * 9, u * 0.7); // chassis
+        ctx.globalCompositeOperation = "lighter";
+        light(u * 3.9, -u * 0.9, 2, 1.5, [255, 236, 190], 0.8, s * 0.025);
+        ctx.restore();
         break;
       }
       case "building": {
@@ -475,6 +574,7 @@ export function createJourney(canvas, options = {}) {
 
   const render = (state) => {
     const { camX, time, mascotState } = state;
+    now = time;
     const s = H();
     const L = lightAt(camX);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -513,6 +613,10 @@ export function createJourney(canvas, options = {}) {
     ctx.beginPath();
     ctx.arc(sunX, sunY, sr, 0, Math.PI * 2);
     ctx.fill();
+
+    drawClouds(camX, L, time, s);
+    if (L.night < 0.4) drawBirds(L, time, s);
+    if (L.night > 0.6) drawPlane(L, time, s);
 
     // hills and land, far to near, each layer hazier the further it is
     for (let li = 0; li < LAYERS.length; li += 1) {
@@ -555,6 +659,7 @@ export function createJourney(canvas, options = {}) {
         });
       }
       if (li < 3) haze(base, s * 0.05 * (3 - li), L.fog, 0.35 - li * 0.08);
+      if (li === 3 && L.night > 0.5 && L.water < 0.5) drawFireflies(L, time, s);
       if (li === 3 && mascotState) drawMascot(mascotState, L, time);
     }
 
@@ -600,6 +705,21 @@ export function createJourney(canvas, options = {}) {
       const w = s * (0.02 + k * 0.12) * (0.6 + 0.4 * Math.sin(y * 0.9 + time * 2));
       ctx.fillRect(sunX - w / 2 + Math.sin(y * 0.3 + time) * 4, y, w, 1.2);
     }
+    // glints where the sun's path meets the ripples
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glints = lite ? 10 : 22;
+    for (let i = 0; i < glints; i += 1) {
+      const k = ((i * 0.618) % 1);
+      const y = horizonY + (shore - horizonY) * k * k;
+      const spread = s * (0.02 + k * 0.14);
+      const gx = sunX + Math.sin(i * 12.9 + time * 0.7) * spread;
+      const a = Math.max(0, Math.sin(time * 3 + i * 2.3)) * (0.5 - L.night * 0.3) * Math.min(1, L.water);
+      if (a < 0.05) continue;
+      ctx.globalAlpha = a;
+      ctx.drawImage(glow, gx - s * 0.01, y - s * 0.004, s * 0.02, s * 0.008);
+    }
+    ctx.restore();
     // the land across the water, upside down and faint
     ctx.save();
     ctx.translate(0, horizonY * 2);
@@ -624,6 +744,89 @@ export function createJourney(canvas, options = {}) {
       }
     }
     ctx.globalAlpha = 1;
+  };
+
+  // soft clouds, lit from the side of the sun, drifting with time and scroll
+  const drawClouds = (camX, L, time, s) => {
+    const day = 1 - L.night;
+    const lit = mix(mix(L.horizon, L.sunColor, 0.4), [255, 255, 255], day * 0.35);
+    const shade = mix(L.top, L.fog, 0.5);
+    const span = width * 1.6;
+    const list = lite ? world.clouds.slice(0, 4) : world.clouds;
+    list.forEach((c) => {
+      const cx = ((((c.x - camX * 0.03 + time * c.speed) % 1) + 1) % 1) * span - width * 0.3;
+      const cy = c.y * s;
+      const cw = c.w * s;
+      const a = (0.16 + day * 0.22) * (1 - L.night * 0.55);
+      c.puffs.forEach(([dx, dy, r]) => {
+        const px = cx + dx * cw;
+        const py = cy + dy * cw * 0.4;
+        const pr = r * cw * 0.5;
+        const g = ctx.createRadialGradient(px, py - pr * 0.3, 0, px, py, pr);
+        g.addColorStop(0, css(lit, a));
+        g.addColorStop(0.6, css(mix(lit, shade, 0.5), a * 0.6));
+        g.addColorStop(1, css(shade, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      });
+    });
+  };
+
+  // a few birds flying across in a loose line, wings beating
+  const drawBirds = (L, time, s) => {
+    const col = css(mix(L.ink, L.fog, 0.35), 0.85);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1, s * 0.0018);
+    const count = lite ? 3 : 6;
+    const loop = 38; // seconds to cross
+    const k = (time % loop) / loop;
+    for (let i = 0; i < count; i += 1) {
+      const bx = (k * 1.3 - 0.15) * width - i * s * 0.035;
+      const by = s * (0.2 + 0.03 * Math.sin(i * 1.9) + 0.01 * Math.sin(time * 0.6 + i));
+      const flap = Math.sin(time * 7 + i * 1.3) * s * 0.006;
+      const span = s * 0.012;
+      ctx.beginPath();
+      ctx.moveTo(bx - span, by - flap);
+      ctx.quadraticCurveTo(bx - span * 0.4, by - span * 0.2, bx, by);
+      ctx.quadraticCurveTo(bx + span * 0.4, by - span * 0.2, bx + span, by - flap);
+      ctx.stroke();
+    }
+  };
+
+  // a plane high up at night, its lights blinking as it crosses
+  const drawPlane = (L, time, s) => {
+    const loop = 55;
+    const k = (time % loop) / loop;
+    const px = (1.2 - k * 1.4) * width;
+    const py = s * (0.12 + k * 0.05);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.fillRect(px, py, 1.5, 1.5);
+    if (Math.sin(time * 6) > 0.6) {
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(glow, px - s * 0.012, py - s * 0.012, s * 0.024, s * 0.024);
+    }
+    ctx.restore();
+  };
+
+  // fireflies drifting over the lawns at night, glowing and fading
+  const drawFireflies = (L, time, s) => {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const list = lite ? world.flies.slice(0, 12) : world.flies;
+    const a0 = (L.night - 0.5) * 2;
+    list.forEach(([fx, fy, ph, sp]) => {
+      const x = (fx + Math.sin(time * 0.2 * sp + ph) * 0.04) * width;
+      const y = (fy + Math.sin(time * 0.5 * sp + ph * 2) * 0.012) * s;
+      const a = a0 * Math.max(0, Math.sin(time * 1.1 * sp + ph));
+      if (a < 0.03) return;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "rgba(220, 255, 150, 1)";
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+      ctx.drawImage(glow, x - s * 0.015, y - s * 0.015, s * 0.03, s * 0.03);
+    });
+    ctx.restore();
   };
 
   // crepuscular rays: shafts fanning up and out from a low sun, in the sky only
