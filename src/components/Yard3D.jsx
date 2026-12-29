@@ -17,17 +17,21 @@ export default function Yard3D() {
     try {
       gl = canvas.getContext("webgl", { antialias: true, alpha: false, powerPreference: "low-power" });
       yard = gl && createYard(gl, { shadowSize: phone ? 1024 : 2048 });
-    } catch {
+    } catch (err) {
+      // shown in the browser's developer console, to help track down a device that can't draw it
+      window.console.warn("3D yard could not start:", err && err.message ? err.message : err);
       yard = null;
     }
     if (!yard) {
+      if (!gl) window.console.warn("3D yard could not start: this browser has no WebGL");
       setFailed(true);
       return undefined;
     }
 
-    // slower phones show a still yard that turns only when dragged
-    const still = prefersReducedMotion() || (phone && isLowEnd());
-    const fps = phone ? 30 : 60;
+    // everything moves on phones too, at fewer frames a second; only people who
+    // ask their device for less motion get a still yard
+    const still = prefersReducedMotion();
+    const fps = phone ? (isLowEnd() ? 20 : 30) : 60;
     const view = { yaw: 2.5, pitch: 0.5, time: 3 };
     let visible = false;
     let frame = 0;

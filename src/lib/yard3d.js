@@ -239,7 +239,7 @@ varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; var
 void main() {
   vec4 w = uModel * vec4(aPos, 1.0);
   vWorld = w.xyz;
-  vN = mat3(uModel) * aNormal;
+  vN = (uModel * vec4(aNormal, 0.0)).xyz;
   vColor = pow(aColor, vec3(2.2));
   vUv = aUv;
   vKind = aKind;
@@ -248,7 +248,11 @@ void main() {
 }`;
 
 const FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
 uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uBounce; uniform vec3 uFog; uniform vec3 uEye;
 uniform sampler2D uShadow; uniform float uTexel; uniform float uShadowOn;
@@ -303,7 +307,11 @@ attribute vec3 aPos; uniform mat4 uLight; uniform mat4 uModel;
 void main() { gl_Position = uLight * uModel * vec4(aPos, 1.0); }`;
 
 const SFS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
+#else
+precision mediump float;
+#endif
 vec4 pack(float d) {
   vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * d);
   return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0);
