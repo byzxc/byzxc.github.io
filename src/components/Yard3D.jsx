@@ -28,9 +28,10 @@ export default function Yard3D() {
       return undefined;
     }
 
-    // slower phones show a still yard that turns only when dragged
-    const still = prefersReducedMotion() || (phone && isLowEnd());
-    const fps = phone ? 30 : 60;
+    // everything moves on phones too, at fewer frames a second; only people who
+    // ask their device for less motion get a still yard
+    const still = prefersReducedMotion();
+    const fps = phone ? (isLowEnd() ? 20 : 30) : 60;
     const view = { yaw: 2.5, pitch: 0.5, time: 3 };
     let visible = false;
     let frame = 0;
