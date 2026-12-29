@@ -1,6 +1,10 @@
 import React from "react";
 import ScrambleText from "./ScrambleText";
 import SectionScene from "./SectionScene";
+import Mascot from "./Mascot";
+
+// which mascot sits on the line under each section's title
+const PERCH = { about: 0, experience: 1, skills: 2, projects: 3, notes: 4, education: 5, contact: 4 };
 
 export default function Section({ id, title, kicker, scene, children }) {
   return (
@@ -12,6 +16,7 @@ export default function Section({ id, title, kicker, scene, children }) {
           <h2 id={`${id}-title`} className="section__title">
             <ScrambleText text={title} />
           </h2>
+          {id in PERCH && <Mascot who={PERCH[id]} size={52} className="mascot--perch" />}
         </header>
         {children}
       </div>

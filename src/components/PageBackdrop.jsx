@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 import { buildMascotSheet } from "../lib/characters";
-import { createTextAreas } from "../lib/textAreas";
 
 // A 3D landscape of dots behind the whole page. It fills the lower part of
 // the screen, rolls in slow waves, and you glide forward over it as you
@@ -38,7 +37,7 @@ const TINTS = [0, 1, 2, 3].map((i) => {
   return `rgb(${Math.round(94 + 35 * mix)}, ${Math.round(234 - 94 * mix)}, ${Math.round(212 + 36 * mix)})`;
 });
 
-export default function PageBackdrop() {
+export default function PageBackdrop({ mascots = true }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -92,9 +91,6 @@ export default function PageBackdrop() {
     const sheet = buildMascotSheet(2);
     const jumps = FLOATERS.map(() => -10);
     const hits = [];
-    // each mascot fades out while it would cross words or content, and back in over open space
-    const shown = FLOATERS.map(() => 0);
-    const textAreas = createTextAreas();
 
     const sprite = (who, row, x, y, d, angle) => {
       const c = sheet.cell;
@@ -127,18 +123,15 @@ export default function PageBackdrop() {
         const x = width / 2 + (gx - camX) * scale;
         const y = horizon + (CAM_H - lift) * scale;
         if (x < -d * 2 || x > width + d * 2 || y < -d * 2 || y > height + d * 2) return;
-        const blocked = textAreas.covers(x - d * 0.95, y - d * 0.7, x + d * 0.95, y + d * 0.6, window.performance.now());
-        shown[i] = still ? (blocked ? 0 : 1) : Math.min(1, Math.max(0, shown[i] + (blocked ? -0.12 : 0.05)));
-        if (shown[i] < 0.02) return;
 
         // a shadow on the ground right below, smaller and fainter the higher it floats
         const groundY = ground(gx, z - NEAR + camZ);
         const sy = horizon + (CAM_H - groundY) * scale;
         const away = Math.max(0, lift - groundY);
-        ctx.globalAlpha = Math.max(0.15, 0.75 - away * 0.06) * shown[i];
+        ctx.globalAlpha = Math.max(0.15, 0.75 - away * 0.06);
         sprite(0, 3, x, sy, d * Math.max(0.5, 1.1 - away * 0.05), 0);
 
-        ctx.globalAlpha = 0.92 * shown[i];
+        ctx.globalAlpha = 0.92;
         // lean into the way it flies
         const tilt = Math.sign(f.speed) * 0.14 + Math.sin(t * 0.9 + i) * 0.06 + spin;
         const hand = d * 0.42;
@@ -147,7 +140,7 @@ export default function PageBackdrop() {
         sprite(f.who, 1, x - d * 0.66, y + d * 0.14 + Math.sin(t * 1.9 + i) * d * 0.05, hand, -0.15 + Math.sin(t * 1.4 + i) * 0.12 + spin);
         sprite(f.who, 0, x, y, d, tilt);
         sprite(f.who, 2, x + d * 0.66, y + d * (0.02 - 0.08 * wave), hand, 0.1 + wave * 0.45 + spin);
-        if (shown[i] > 0.5) hits.push({ i, x, y, r: d * 0.6 });
+        hits.push({ i, x, y, r: d * 0.6 });
       });
       ctx.globalAlpha = 1;
     };
@@ -223,7 +216,7 @@ export default function PageBackdrop() {
         }
       }
       ctx.globalAlpha = 1;
-      drawFloaters();
+      if (mascots) drawFloaters();
     };
 
     const loop = (now) => {
@@ -289,7 +282,7 @@ export default function PageBackdrop() {
         document.documentElement.removeEventListener("pointerleave", onLeave);
       }
     };
-  }, []);
+  }, [mascots]);
 
   return <canvas ref={canvasRef} className="backdrop" aria-hidden="true" />;
 }
