@@ -1,51 +1,47 @@
 import React, { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "../lib/motion";
-import { createJourney, WORLD_LENGTH } from "../lib/journey";
+import { prefersReducedMotion, isPhone, isLowEnd } from "../lib/motion";
+import { createJourney } from "../lib/journey";
 import { buildMascotSheet } from "../lib/characters";
 
-// The page background: a journey through Darren's career (see lib/journey.js).
-// As you scroll down through the sections, the landscape slides sideways from
-// a dawn shore to the city (Toppan), the container port (PSA), the open sea,
-// the campus at night (DigiPen) and a coast with a lighthouse. The mascot
-// walks along the path in front, turning the way you scroll; click it and it
-// jumps.
+// The page background: a journey through Darren's career (see lib/journey.js),
+// from a dawn shore to the city (Toppan), the container port (PSA), the open
+// sea, the campus at dusk (DigiPen) and a coast with a lighthouse at night.
+// On the home page, scrolling moves gently through the dawn. Each stop has its
+// own page; opening one makes the journey travel there, and scrolling that page
+// drifts a little through the place. The mascot walks along the path in front,
+// turning the way it moves; click it and it jumps.
 
-// where along the world each part of the page sits (in screen heights): when
-// that part is in the middle of the screen, the journey is at that place
-const STOPS = [
-  ["top", 0.8],
-  ["about", 2.6],
-  ["vista-city", 4.9],
-  ["experience", 6.7],
-  ["vista-port", 8.9],
-  ["skills", 10.3],
-  ["vista-sunset", 11.7],
-  ["projects", 13.1],
-  ["notes", 13.9],
-  ["vista-campus", 14.6],
-  ["education", 15.8],
-  ["vista-night", 17.9],
-  ["contact", 18.6],
+// where along the world each part of the home page sits: when that part is in
+// the middle of the screen, the journey is at that place
+const HOME = [
+  ["top", 0.6],
+  ["about", 1.5],
+  ["chapters", 2.2],
+  ["skills", 2.7],
+  ["contact", 3.0],
 ];
+const TRAVEL_TIME = 1.6; // seconds to travel between pages
 const JUMP_TIME = 0.9;
 
-export default function JourneyBackdrop() {
+export default function JourneyBackdrop({ page = "home", stops = [] }) {
   const ref = useRef(null);
+  const pageRef = useRef({ page, stops, changed: 0 });
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !canvas.getContext) return undefined;
-    const phone = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
+    const phone = isPhone();
     let journey = null;
     try {
-      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75, lite: phone });
+      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1 : 1.75, lite: phone });
     } catch {
       journey = null;
     }
     if (!journey) return undefined;
 
     const still = prefersReducedMotion();
-    const fps = phone ? 30 : 60;
+    // phones draw fewer frames, and slower phones fewer still
+    const fps = phone ? (isLowEnd() ? 20 : 30) : 60;
     let anchors = [];
     let cssW = 1;
     let cssH = 1;
@@ -59,9 +55,16 @@ export default function JourneyBackdrop() {
     let jumpAt = -10;
     const mascot = { x: 0, y: 0, d: 0 };
 
-    // scroll position of each section, matched with its place along the world
+    let travel = null; // { from, start } while moving between pages
+    let seenPage = pageRef.current.page;
+
+    // scroll position of each part of the home page, matched with its place
     const measure = () => {
-      anchors = STOPS.map(([id, x]) => {
+      if (pageRef.current.page !== "home") {
+        anchors = [];
+        return;
+      }
+      anchors = HOME.map(([id, x]) => {
         const el = document.getElementById(id);
         if (!el) return null;
         const r = el.getBoundingClientRect();
@@ -73,7 +76,14 @@ export default function JourneyBackdrop() {
     };
 
     const targetX = () => {
+      const { page: current, stops: list } = pageRef.current;
       const y = window.scrollY;
+      if (current !== "home") {
+        const stop = list.find((s) => s.key === current);
+        const max = Math.max(1, document.documentElement.scrollHeight - cssH);
+        const p = Math.min(1, Math.max(0, y / max));
+        return (stop ? stop.x : 0.6) - 0.2 + p * 1.4;
+      }
       if (!anchors.length) return 0.6;
       if (y <= anchors[0].y) return anchors[0].x;
       for (let i = 0; i < anchors.length - 1; i += 1) {
@@ -81,15 +91,24 @@ export default function JourneyBackdrop() {
         const b = anchors[i + 1];
         if (y <= b.y) return a.x + ((y - a.y) / Math.max(1, b.y - a.y)) * (b.x - a.x);
       }
-      // past the last section, drift on to the end of the world
       const lastA = anchors[anchors.length - 1];
-      return Math.min(WORLD_LENGTH - 0.6, lastA.x + (y - lastA.y) / cssH);
+      return Math.min(4, lastA.x + (y - lastA.y) / cssH);
     };
 
     const draw = () => {
+      if (pageRef.current.page !== seenPage) {
+        seenPage = pageRef.current.page;
+        travel = still ? null : { from: shownX, start: t };
+        measure();
+      }
       const target = targetX();
       if (still) shownX = target;
-      else shownX += (target - shownX) * 0.12;
+      else if (travel) {
+        const k = Math.min(1, (t - travel.start) / TRAVEL_TIME);
+        const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+        shownX = travel.from + (target - travel.from) * e;
+        if (k >= 1) travel = null;
+      } else shownX += (target - shownX) * 0.12;
       const moved = shownX - camX;
       if (Math.abs(moved) > 0.0005) {
         facing = moved > 0 ? 1 : -1;
@@ -108,8 +127,13 @@ export default function JourneyBackdrop() {
     };
 
     const resize = () => {
-      cssW = window.innerWidth;
-      cssH = window.innerHeight;
+      const w = window.innerWidth;
+      // the canvas keeps the tallest view's height (see .backdrop--journey);
+      // reading it here means the address bar showing or hiding changes nothing
+      const h = Math.round(canvas.getBoundingClientRect().height) || window.innerHeight;
+      if (w === cssW && h === cssH) return;
+      cssW = w;
+      cssH = h;
       journey.resize(cssW, cssH, window.devicePixelRatio || 1);
       measure();
       draw();
@@ -146,8 +170,15 @@ export default function JourneyBackdrop() {
     const settle = window.setTimeout(measure, 1200);
     const ro = "ResizeObserver" in window ? new window.ResizeObserver(measure) : null;
     if (ro) ro.observe(document.body);
+    let later = 0;
+    const onPage = () => {
+      window.clearTimeout(later);
+      later = window.setTimeout(measure, 700);
+      if (still) onScrollStill();
+    };
     window.addEventListener("resize", resize);
     window.addEventListener("pointerdown", onDown, { passive: true });
+    window.addEventListener("journeypage", onPage);
     if (still) {
       t = 5;
       window.addEventListener("scroll", onScrollStill, { passive: true });
@@ -158,12 +189,20 @@ export default function JourneyBackdrop() {
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      window.clearTimeout(later);
+      window.removeEventListener("journeypage", onPage);
       if (ro) ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("scroll", onScrollStill);
     };
   }, []);
+
+  // tell the running journey about a new page; it travels there on its next frame
+  useEffect(() => {
+    pageRef.current = { page, stops, changed: pageRef.current.changed + 1 };
+    window.dispatchEvent(new window.Event("journeypage"));
+  }, [page, stops]);
 
   return <canvas ref={ref} className="backdrop backdrop--journey" aria-hidden="true" />;
 }

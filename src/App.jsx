@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
 import About from "./components/About";
@@ -8,27 +8,69 @@ import Projects from "./components/Projects";
 import Notes, { hasNotes } from "./components/Notes";
 import Education from "./components/Education";
 import Contact from "./components/Contact";
-import Vista from "./components/Vista";
+import Chapters from "./components/Chapters";
+import StopHeader from "./components/StopHeader";
+import StopNav from "./components/StopNav";
+import Section from "./components/Section";
 import JourneyBackdrop from "./components/JourneyBackdrop";
 import ScrollProgress from "./components/ScrollProgress";
 import { VenomFilter } from "./components/VenomLink";
+import { PAGES, useRoute, scrollToHash } from "./lib/router";
+import { STOPS as ALL_STOPS, stopByKey } from "./lib/stops";
 import "./styles.css";
 
-export const SECTIONS = [
-  { id: "about", label: "About" },
-  { id: "experience", label: "Experience" },
-  { id: "skills", label: "Skills" },
-  { id: "projects", label: "Projects" },
-  // Notes only shows once at least one note is published.
-  ...(hasNotes ? [{ id: "notes", label: "Notes" }] : []),
-  { id: "education", label: "Education" },
-  { id: "contact", label: "Contact" },
+// Notes only gets a stop once at least one note is published.
+const STOPS = ALL_STOPS.filter((s) => s.key !== "notes" || hasNotes);
+
+export const NAV_ITEMS = [
+  { to: "/#about", label: "About", page: "home", section: "about" },
+  ...STOPS.map((s) => ({ to: `/${s.key}/`, label: s.key === "digipen" ? "DigiPen" : s.place, page: s.key })),
+  { to: "#contact", label: "Contact", section: "contact" },
 ];
 
-function useActiveSection(ids) {
+// The 3D yard is only downloaded when someone scrolls near it.
+const Yard3D = lazy(() => import("./components/Yard3D"));
+
+function LazyYard() {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (!("IntersectionObserver" in window)) {
+      setNear(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="yard3d card reveal">
+      {near ? (
+        <Suspense fallback={<div className="yard3d__wait">Loading the yard…</div>}>
+          <Yard3D />
+        </Suspense>
+      ) : (
+        <div className="yard3d__wait">Loading the yard…</div>
+      )}
+    </div>
+  );
+}
+
+function useActiveSection(page) {
   const [active, setActive] = useState("");
 
   useEffect(() => {
+    setActive("");
     if (!("IntersectionObserver" in window)) return undefined;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -38,19 +80,20 @@ function useActiveSection(ids) {
       },
       { rootMargin: "-45% 0px -50% 0px" }
     );
-    ids.forEach((id) => {
+    ["about", "contact"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
-  }, [ids]);
+  }, [page]);
 
   return active;
 }
 
-function useReveal() {
+// fades sections in as they scroll into view; runs again for each page
+function useReveal(page) {
   useEffect(() => {
-    const items = document.querySelectorAll(".reveal");
+    const items = document.querySelectorAll(".reveal:not(.is-visible)");
     if (!("IntersectionObserver" in window)) {
       items.forEach((el) => el.classList.add("is-visible"));
       return undefined;
@@ -68,14 +111,82 @@ function useReveal() {
     );
     items.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [page]);
 }
 
-const SECTION_IDS = SECTIONS.map((s) => s.id);
+function Home() {
+  return (
+    <>
+      <Hero />
+      <About />
+      <Chapters stops={STOPS} />
+      <Skills />
+    </>
+  );
+}
+
+function Stop({ stop, children }) {
+  return (
+    <>
+      <StopHeader stop={stop} index={STOPS.indexOf(stop)} />
+      {children}
+      <StopNav stops={STOPS} current={stop.key} />
+    </>
+  );
+}
+
+function PageBody({ page }) {
+  if (page === "toppan") {
+    return (
+      <Stop stop={stopByKey.toppan}>
+        <Experience company="Toppan Ecquaria" kicker="Role" title="What I'm building now" />
+      </Stop>
+    );
+  }
+  if (page === "psa") {
+    return (
+      <Stop stop={stopByKey.psa}>
+        <Experience company="PSA Singapore" kicker="Roles" title="Three roles, one container yard" />
+        <Section id="yard" kicker="The yard" title="A container yard, in 3D">
+          <p className="section__lead reveal">
+            Most of my PSA work was about the yard: where each container sits in these stacks, and which crane moves it next. Drag
+            to turn it.
+          </p>
+          <LazyYard />
+        </Section>
+      </Stop>
+    );
+  }
+  if (page === "digipen") {
+    return (
+      <Stop stop={stopByKey.digipen}>
+        <Projects />
+        <Education />
+      </Stop>
+    );
+  }
+  if (page === "notes" && hasNotes) {
+    return (
+      <Stop stop={stopByKey.notes}>
+        <Notes />
+      </Stop>
+    );
+  }
+  return <Home />;
+}
 
 export default function App() {
-  const active = useActiveSection(SECTION_IDS);
-  useReveal();
+  const routed = useRoute();
+  const page = routed === "notes" && !hasNotes ? "home" : routed;
+  const active = useActiveSection(page);
+  useReveal(page);
+
+  useEffect(() => {
+    const info = PAGES.find((p) => p.key === page);
+    if (info) document.title = info.title;
+    const frame = window.requestAnimationFrame(scrollToHash);
+    return () => window.cancelAnimationFrame(frame);
+  }, [page]);
 
   return (
     <>
@@ -83,22 +194,11 @@ export default function App() {
         Skip to content
       </a>
       <VenomFilter />
-      <JourneyBackdrop />
+      <JourneyBackdrop page={page} stops={STOPS} />
       <ScrollProgress />
-      <Nav sections={SECTIONS} active={active} />
-      <main id="main">
-        <Hero />
-        <About />
-        <Vista id="vista-city" place="Toppan Ecquaria" when="2025 to now" />
-        <Experience />
-        <Vista id="vista-port" place="PSA Singapore" when="2022 to 2025" />
-        <Skills />
-        <Vista id="vista-sunset" />
-        <Projects />
-        <Notes />
-        <Vista id="vista-campus" place="SIT-DigiPen" when="2019 to 2023" />
-        <Education />
-        <Vista id="vista-night" />
+      <Nav items={NAV_ITEMS} page={page} active={active} />
+      <main id="main" key={page} className="page">
+        <PageBody page={page} />
         <Contact />
       </main>
       <footer className="footer">
