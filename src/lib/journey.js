@@ -13,7 +13,6 @@
 export const WORLD_LENGTH = 19.5;
 const HORIZON = 0.6; // share of the height where sea and sky meet
 const GROUND = 0.88; // top of the path in the foreground
-const INK = [9, 11, 20]; // the darkest silhouette colour
 
 // layers from far to near: how fast each slides (parallax) and how much haze
 // is left in its colour (1 = all haze, 0 = full silhouette)
@@ -35,17 +34,19 @@ export const ZONES = [
   { name: "coast", from: 16.2, to: WORLD_LENGTH },
 ];
 
-// the light along the way. sun: where it sits on screen (share of width and
-// height); night: how much the windows and stars show; water: how much sea
+// the light along the way, one day from sunrise to night. sun: where the sun
+// (or later the moon) sits on screen, as a share of width and height; ink: the
+// colour of the nearest silhouettes; night: how much the windows and stars
+// show; water: how much sea
 const STOPS = [
-  { x: 0, top: "#1b2236", horizon: "#c9927a", fog: "#7d6f86", sun: [0.8, 0.5], sunColor: "#ffd6ae", sunSize: 0.045, night: 0.15, water: 0.6, warm: "#ffd29a" },
-  { x: 3, top: "#161c33", horizon: "#9a6f86", fog: "#5f5a7c", sun: [0.84, 0.54], sunColor: "#ffc39a", sunSize: 0.04, night: 0.45, water: 0, warm: "#ffcc8a" },
-  { x: 6.5, top: "#121730", horizon: "#7a5874", fog: "#4f4a6a", sun: [0.9, 0.57], sunColor: "#ffb183", sunSize: 0.035, night: 0.7, water: 0, warm: "#ffc777" },
-  { x: 8.5, top: "#1a1a33", horizon: "#b4705a", fog: "#6a4f5c", sun: [0.72, 0.56], sunColor: "#ffae78", sunSize: 0.05, night: 0.55, water: 1, warm: "#ffbd6e" },
-  { x: 11.5, top: "#0b1226", horizon: "#2f4a64", fog: "#2c3d55", sun: [0.7, 0.24], sunColor: "#dfe8ff", sunSize: 0.022, night: 0.95, water: 1, warm: "#ffd9a0" },
-  { x: 14.2, top: "#0a0c1c", horizon: "#3b3561", fog: "#2b2a4b", sun: [0.2, 0.2], sunColor: "#e8e4ff", sunSize: 0.018, night: 1, water: 0, warm: "#9fc4ff" },
-  { x: 17.5, top: "#0f1829", horizon: "#5d7690", fog: "#3e5267", sun: [0.86, 0.6], sunColor: "#ffe0c0", sunSize: 0.03, night: 0.6, water: 1, warm: "#ffe2a8" },
-  { x: WORLD_LENGTH, top: "#142037", horizon: "#86889a", fog: "#596579", sun: [0.86, 0.58], sunColor: "#ffe6c6", sunSize: 0.032, night: 0.4, water: 1, warm: "#ffe2a8" },
+  { x: 0, top: "#26304f", horizon: "#f0a57e", fog: "#9a7b8c", ink: "#151826", sun: [0.8, 0.57], sunColor: "#ffd2a8", sunSize: 0.05, night: 0.2, water: 0.6, warm: "#ffd29a" },
+  { x: 2.6, top: "#3f5d86", horizon: "#e6c3a6", fog: "#8a97ad", ink: "#1f2638", sun: [0.76, 0.34], sunColor: "#fff1d6", sunSize: 0.04, night: 0, water: 0, warm: "#ffd29a" },
+  { x: 5.5, top: "#466c99", horizon: "#c9d3da", fog: "#8fa1b4", ink: "#222a3c", sun: [0.62, 0.13], sunColor: "#fffbea", sunSize: 0.035, night: 0, water: 0, warm: "#ffd29a" },
+  { x: 8.9, top: "#4a5f8a", horizon: "#e9b37c", fog: "#a98b7b", ink: "#1f2030", sun: [0.76, 0.36], sunColor: "#ffd9a0", sunSize: 0.045, night: 0.1, water: 1, warm: "#ffc777" },
+  { x: 11.7, top: "#2f2b56", horizon: "#f06a3c", fog: "#8a4e57", ink: "#170f1c", sun: [0.66, 0.585], sunColor: "#ff9a5c", sunSize: 0.06, night: 0.35, water: 1, warm: "#ffbd6e" },
+  { x: 14.4, top: "#191c42", horizon: "#6a548c", fog: "#3c3561", ink: "#0d0d1c", sun: [0.24, 0.22], sunColor: "#e8e4ff", sunSize: 0.016, night: 0.85, water: 0, warm: "#ffd9a0" },
+  { x: 17.6, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
+  { x: WORLD_LENGTH, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
 ];
 
 /* colour helpers ---------------------------------------------------------- */
@@ -60,6 +61,7 @@ const STOP_COLORS = STOPS.map((s) => ({
   fog: hex(s.fog),
   sunColor: hex(s.sunColor),
   warm: hex(s.warm),
+  ink: hex(s.ink),
 }));
 
 // the light at a point along the world, blended between the stops
@@ -77,6 +79,7 @@ function lightAt(x) {
     fog: mix(a.fog, b.fog, e),
     sunColor: mix(a.sunColor, b.sunColor, e),
     warm: mix(a.warm, b.warm, e),
+    ink: mix(a.ink, b.ink, e),
     sun: [a.sun[0] + (b.sun[0] - a.sun[0]) * e, a.sun[1] + (b.sun[1] - a.sun[1]) * e],
     sunSize: num("sunSize"),
     night: num("night"),
@@ -514,15 +517,15 @@ export function createJourney(canvas, options = {}) {
     // hills and land, far to near, each layer hazier the further it is
     for (let li = 0; li < LAYERS.length; li += 1) {
       const layer = LAYERS[li];
-      const col = css(mix(INK, L.fog, layer.haze));
+      const col = css(mix(L.ink, L.fog, layer.haze));
       const base = layer.base * s;
       if (li === 0) {
         drawRidge(camX, col, base);
         haze(base, s * 0.08, L.fog, 0.5);
         // flat land from the horizon to the near shore, hazy with distance
         const land = ctx.createLinearGradient(0, horizonY, 0, LAYERS[3].base * s);
-        land.addColorStop(0, css(mix(INK, L.fog, 0.55)));
-        land.addColorStop(1, css(mix(INK, L.fog, 0.25)));
+        land.addColorStop(0, css(mix(L.ink, L.fog, 0.55)));
+        land.addColorStop(1, css(mix(L.ink, L.fog, 0.25)));
         ctx.fillStyle = land;
         ctx.fillRect(0, horizonY, width, LAYERS[3].base * s - horizonY + 1);
         // water from the horizon to the shore, where there is sea
@@ -531,16 +534,16 @@ export function createJourney(canvas, options = {}) {
       }
       if (li === 3) {
         // the land between the water and the path
-        ctx.fillStyle = css(mix(INK, L.fog, 0.14));
+        ctx.fillStyle = css(mix(L.ink, L.fog, 0.14));
         ctx.fillRect(0, base, width, GROUND * s - base + 1);
-        ctx.fillStyle = css(mix(INK, L.horizon, 0.25), 0.6);
+        ctx.fillStyle = css(mix(L.ink, L.horizon, 0.25), 0.6);
         ctx.fillRect(0, base, width, 1);
       }
       if (li === 4) {
         // the path in front
-        ctx.fillStyle = css(INK);
+        ctx.fillStyle = css(mix(L.ink, [0, 0, 0], 0.35));
         ctx.fillRect(0, base, width, s - base + 2);
-        ctx.fillStyle = css(mix(INK, L.horizon, 0.18));
+        ctx.fillStyle = css(mix(L.ink, L.horizon, 0.18));
         ctx.fillRect(0, base, width, 1.5);
       }
       const items = visible(world.layers[li], layer.p, camX, 0.6);
@@ -582,8 +585,8 @@ export function createJourney(canvas, options = {}) {
     const shore = LAYERS[3].base * s;
     ctx.globalAlpha = Math.min(1, L.water);
     const g = ctx.createLinearGradient(0, horizonY, 0, shore);
-    g.addColorStop(0, css(mix(L.horizon, INK, 0.35)));
-    g.addColorStop(1, css(mix(L.top, INK, 0.6)));
+    g.addColorStop(0, css(mix(L.horizon, L.ink, 0.35)));
+    g.addColorStop(1, css(mix(L.top, L.ink, 0.6)));
     ctx.fillStyle = g;
     ctx.fillRect(0, horizonY, width, shore - horizonY + 2);
     // the sun's path on the water
@@ -604,7 +607,7 @@ export function createJourney(canvas, options = {}) {
     ctx.globalAlpha = Math.min(1, L.water) * 0.22;
     [1, 2].forEach((li) => {
       const layer = LAYERS[li];
-      const col = css(mix(INK, L.fog, layer.haze * 0.8));
+      const col = css(mix(L.ink, L.fog, layer.haze * 0.8));
       visible(world.layers[li], layer.p, camX, 0.6).forEach((it) => {
         if (it.type === "lighthouse") return;
         drawItem(it, sx(it.x, layer.p, camX), horizonY, col, { ...L, night: L.night * 0.6 }, li);
@@ -702,7 +705,7 @@ export function createJourney(canvas, options = {}) {
     // darken it toward the scene's silhouettes, keeping a little of its colour
     t.setTransform(1, 0, 0, 1, 0, 0);
     t.globalCompositeOperation = "source-atop";
-    t.fillStyle = css(mix(INK, L.fog, 0.2), 0.62);
+    t.fillStyle = css(mix(L.ink, L.fog, 0.2), 0.62);
     t.fillRect(0, 0, size, size);
     // shadow on the path
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
