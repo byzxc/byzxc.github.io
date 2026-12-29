@@ -17,10 +17,13 @@ export default function Yard3D() {
     try {
       gl = canvas.getContext("webgl", { antialias: true, alpha: false, powerPreference: "low-power" });
       yard = gl && createYard(gl, { shadowSize: phone ? 1024 : 2048 });
-    } catch {
+    } catch (err) {
+      // shown in the browser's developer console, to help track down a device that can't draw it
+      window.console.warn("3D yard could not start:", err && err.message ? err.message : err);
       yard = null;
     }
     if (!yard) {
+      if (!gl) window.console.warn("3D yard could not start: this browser has no WebGL");
       setFailed(true);
       return undefined;
     }
