@@ -3,7 +3,6 @@ import { profile, highlights } from "../data/profile";
 import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
 import CountUp from "./CountUp";
 import VenomLink from "./VenomLink";
-import { MascotStage } from "./Mascot";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 
 // Moves the glow behind the hero a little with the pointer and with scrolling,
@@ -65,7 +64,6 @@ export default function Hero() {
   return (
     <section id="top" className="hero" ref={heroRef}>
       <div className="container">
-        <MascotStage />
         <p className="hero__eyebrow">
           <span className="status-dot" aria-hidden="true" />
           {profile.role}
