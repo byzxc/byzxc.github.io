@@ -663,27 +663,26 @@ export function createJourney(canvas, options = {}) {
       if (li === 3 && mascotState) drawMascot(mascotState, L, time);
     }
 
-    // phones skip the full-screen finishing passes, which cost the most to draw
-    if (lite) {
-      ctx.fillStyle = "rgba(20, 36, 60, 0.12)";
-      ctx.fillRect(0, 0, width, s);
-      return;
-    }
-
+    // phones keep the light, the grade and the vignette, and skip only the film grain
+    const fx = options.fx || (lite ? { grain: false } : {});
     // shafts of light from the sun over the scene
-    drawRays(sunX, sunY, L, time, s);
+    if (fx.rays !== false) drawRays(sunX, sunY, L, time, s);
 
     // grade: a cool cast in the shadows, a vignette and fine grain
-    ctx.globalCompositeOperation = "soft-light";
-    ctx.fillStyle = "rgba(40, 70, 110, 0.35)";
-    ctx.fillRect(0, 0, width, s);
-    ctx.globalCompositeOperation = "source-over";
-    const vig = ctx.createRadialGradient(width / 2, s * 0.45, s * 0.2, width / 2, s * 0.5, Math.max(width, s) * 0.85);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(0,0,0,0.55)");
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, width, s);
-    if (grainPattern) {
+    if (fx.grade !== false) {
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = "rgba(40, 70, 110, 0.35)";
+      ctx.fillRect(0, 0, width, s);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (fx.vignette !== false) {
+      const vig = ctx.createRadialGradient(width / 2, s * 0.45, s * 0.2, width / 2, s * 0.5, Math.max(width, s) * 0.85);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(0,0,0,0.55)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, s);
+    }
+    if (grainPattern && fx.grain !== false) {
       ctx.globalAlpha = 0.035;
       ctx.fillStyle = grainPattern;
       ctx.fillRect(0, 0, width, s);
@@ -759,7 +758,7 @@ export function createJourney(canvas, options = {}) {
     const lit = mix(mix(L.horizon, L.sunColor, 0.4), [255, 255, 255], day * 0.35);
     const shade = mix(L.top, L.fog, 0.5);
     const span = width * 1.6;
-    const list = lite ? world.clouds.slice(0, 3) : world.clouds;
+    const list = lite ? world.clouds.slice(0, 4) : world.clouds;
     list.forEach((c) => {
       const cx = ((((c.x - camX * 0.03 + time * c.speed) % 1) + 1) % 1) * span - width * 0.3;
       const cy = c.y * s;
