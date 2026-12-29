@@ -2098,38 +2098,251 @@ a:hover {
   height: 14px;
 }
 
-/* previous and next stop */
+/* the route and the previous and next stops, at the end of a stop's page */
 .stop-nav {
   position: relative;
   z-index: 1;
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+
+.route {
+  list-style: none;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 28px;
+  padding: 14px 18px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(13, 17, 23, 0.86);
+}
+
+.route::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  top: 25px;
+  border-top: 2px dashed rgba(240, 246, 252, 0.2);
+}
+
+.route__stop {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.route__dot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.route__dot::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #30363d;
+  border: 2px solid #0d1117;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+a.route__dot:hover,
+a.route__dot:focus-visible {
+  color: var(--text);
+}
+
+a.route__dot:hover::before {
+  background: var(--accent);
+  transform: scale(1.3);
+}
+
+.route__stop.is-here .route__dot {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.route__stop.is-here .route__dot::before {
+  background: #3fb950;
+  box-shadow: 0 0 0 4px rgba(63, 185, 80, 0.25), 0 0 16px rgba(63, 185, 80, 0.7);
+  animation: route-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes route-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(63, 185, 80, 0.12), 0 0 22px rgba(63, 185, 80, 0.9);
+  }
+}
+
+.route__here {
+  color: #7ee787;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.stop-nav__cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding-top: 24px;
-  padding-bottom: 24px;
+  gap: 20px;
 }
 
-.stop-nav__link {
+.stop-card-wrap {
+  perspective: 900px;
+}
+
+.stop-card {
+  position: relative;
   display: block;
-  padding: 16px 20px;
+  height: 300px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--glow), 0.35);
+  border-radius: 10px;
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.2s ease;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.25s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  box-shadow: 0 10px 30px rgba(1, 4, 9, 0.45);
 }
 
-.stop-nav__link:hover,
-.stop-nav__link:focus-visible {
-  border-color: var(--accent);
+.stop-card-wrap.is-tilting .stop-card {
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
-.stop-nav__link--next {
+.stop-card:hover,
+.stop-card:focus-visible {
+  border-color: rgba(var(--glow), 0.85);
+  box-shadow: 0 14px 40px rgba(1, 4, 9, 0.5), 0 0 46px rgba(var(--glow), 0.35);
+}
+
+.stop-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(var(--sun), 0.22), transparent 55%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.stop-card:hover::after {
+  opacity: 1;
+}
+
+.stop-card__scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s ease;
+}
+
+.stop-card:hover .stop-card__scene {
+  transform: scale(1.04);
+}
+
+.stop-card__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(1, 4, 9, 0) 30%, rgba(1, 4, 9, 0.72) 62%, rgba(1, 4, 9, 0.94) 100%);
+}
+
+.stop-card__body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 20px 22px;
+}
+
+.stop-card--next .stop-card__body {
+  align-items: flex-end;
   text-align: right;
 }
 
-.stop-nav__place {
-  font-size: 1.1rem;
+.stop-card__dir {
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stop-card__place {
+  font-size: 1.7rem;
   font-weight: 600;
+  line-height: 1.15;
   color: var(--text);
+  text-shadow: 0 2px 14px rgba(1, 4, 9, 0.8);
+}
+
+.stop-card__meta {
+  color: rgb(var(--sun));
+  font-size: 12px;
+}
+
+.stop-card__blurb {
+  max-width: 34ch;
+  margin-top: 4px;
+  color: #c9d1d9;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.stop-card__arrow {
+  position: absolute;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(240, 246, 252, 0.25);
+  border-radius: 50%;
+  background: rgba(1, 4, 9, 0.6);
+  color: var(--text);
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+
+.stop-card__arrow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stop-card--next .stop-card__arrow {
+  right: 16px;
+}
+
+.stop-card--prev .stop-card__arrow {
+  left: 16px;
+}
+
+.stop-card--prev .stop-card__arrow svg {
+  transform: rotate(180deg);
+}
+
+.stop-card--next:hover .stop-card__arrow {
+  transform: translateX(4px);
+  background: rgba(var(--glow), 0.35);
+}
+
+.stop-card--prev:hover .stop-card__arrow {
+  transform: translateX(-4px);
+  background: rgba(var(--glow), 0.35);
 }
 
 /* the 3D container yard on the PSA page */
@@ -2182,12 +2395,35 @@ a:hover {
     min-height: 360px;
   }
 
-  .stop-nav {
+  .stop-nav__cards {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
 
-  .stop-nav__link--next {
+  .stop-card {
+    height: 210px;
+  }
+
+  .stop-card--next .stop-card__body {
+    align-items: flex-start;
     text-align: left;
+  }
+
+  .stop-card__blurb {
+    display: none;
+  }
+
+  .route {
+    padding: 12px 6px 10px;
+  }
+
+  .route::before {
+    left: 24px;
+    right: 24px;
+  }
+
+  .route__dot {
+    font-size: 11px;
   }
 
   .yard3d {
@@ -2196,7 +2432,8 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page {
+  .page,
+  .route__stop.is-here .route__dot::before {
     animation: none;
   }
 }

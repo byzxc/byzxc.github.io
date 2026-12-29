@@ -65,7 +65,7 @@ const STOP_COLORS = STOPS.map((s) => ({
 }));
 
 // the light at a point along the world, blended between the stops
-function lightAt(x) {
+export function lightAt(x) {
   let i = 0;
   while (i < STOP_COLORS.length - 2 && x > STOP_COLORS[i + 1].x) i += 1;
   const a = STOP_COLORS[i];
