@@ -108,8 +108,13 @@ export default function JourneyBackdrop() {
     };
 
     const resize = () => {
-      cssW = window.innerWidth;
-      cssH = window.innerHeight;
+      const w = window.innerWidth;
+      // the canvas keeps the tallest view's height (see .backdrop--journey);
+      // reading it here means the address bar showing or hiding changes nothing
+      const h = Math.round(canvas.getBoundingClientRect().height) || window.innerHeight;
+      if (w === cssW && h === cssH) return;
+      cssW = w;
+      cssH = h;
       journey.resize(cssW, cssH, window.devicePixelRatio || 1);
       measure();
       draw();
