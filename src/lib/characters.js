@@ -199,3 +199,30 @@ export function buildMascotSheet(scale = 2) {
   ctx.restore();
   return { image: sheet, cell: CELL * scale };
 }
+
+// Draws one mascot from the sheet at (x, y), d pixels across: its body, a hand
+// on each side (one waving), and its shadow at shadowY when one is given.
+// i offsets its little movements from the others; spin turns it during a jump;
+// lean tips it toward the way it is going.
+export function drawMascot(ctx, sheet, { who, x, y, d, t, i, spin = 0, lean = 0, shadowY = null, shadowAlpha = 0.5 }) {
+  const c = sheet.cell;
+  const sprite = (row, sx, sy, size, angle, col = who) => {
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (angle) ctx.rotate(angle);
+    ctx.drawImage(sheet.image, col * c, row * c, c, c, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  };
+  const alpha = ctx.globalAlpha;
+  if (shadowY !== null) {
+    ctx.globalAlpha = alpha * shadowAlpha;
+    sprite(3, x, shadowY, d, 0, 0);
+    ctx.globalAlpha = alpha;
+  }
+  const tilt = lean + Math.sin(t * 0.9 + i) * 0.06 + spin;
+  const hand = d * 0.42;
+  const wave = Math.sin(t * 2.6 + i * 2.1);
+  sprite(1, x - d * 0.66, y + d * 0.14 + Math.sin(t * 1.9 + i) * d * 0.05, hand, -0.15 + Math.sin(t * 1.4 + i) * 0.12 + spin);
+  sprite(0, x, y, d, tilt);
+  sprite(2, x + d * 0.66, y + d * (0.02 - 0.08 * wave), hand, 0.1 + wave * 0.45 + spin);
+}

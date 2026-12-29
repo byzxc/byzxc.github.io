@@ -7,8 +7,8 @@ import { prefersReducedMotion } from "../lib/motion";
 // constellations behind Education and a radar behind Contact. It only runs
 // while the section is on screen, and draws one still frame for reduced motion.
 
-const TEAL = "94, 234, 212";
-const VIOLET = "129, 140, 248";
+const TEAL = "63, 185, 80";
+const VIOLET = "68, 147, 248";
 const FPS = 24;
 
 // small seeded random, so a scene looks the same on every visit

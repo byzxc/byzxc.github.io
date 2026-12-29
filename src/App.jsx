@@ -8,8 +8,7 @@ import Projects from "./components/Projects";
 import Notes, { hasNotes } from "./components/Notes";
 import Education from "./components/Education";
 import Contact from "./components/Contact";
-import Aurora from "./components/Aurora";
-import PageBackdrop from "./components/PageBackdrop";
+import Backdrop3D from "./components/Backdrop3D";
 import ScrollProgress from "./components/ScrollProgress";
 import { VenomFilter } from "./components/VenomLink";
 import "./styles.css";
@@ -83,8 +82,7 @@ export default function App() {
         Skip to content
       </a>
       <VenomFilter />
-      <Aurora />
-      <PageBackdrop />
+      <Backdrop3D />
       <ScrollProgress />
       <Nav sections={SECTIONS} active={active} />
       <main id="main">
