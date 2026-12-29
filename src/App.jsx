@@ -89,16 +89,16 @@ export default function App() {
       <main id="main">
         <Hero />
         <About />
-        <Vista id="vista-city" place="Toppan Ecquaria, the city" when="2025 to now" />
+        <Vista id="vista-city" place="Toppan Ecquaria" when="2025 to now" />
         <Experience />
-        <Vista id="vista-port" place="PSA Singapore, the port" when="2022 to 2025" />
+        <Vista id="vista-port" place="PSA Singapore" when="2022 to 2025" />
         <Skills />
-        <Vista id="vista-sunset" place="Sunset over the strait" />
+        <Vista id="vista-sunset" />
         <Projects />
         <Notes />
-        <Vista id="vista-campus" place="SIT-DigiPen, the campus" when="2019 to 2023" />
+        <Vista id="vista-campus" place="SIT-DigiPen" when="2019 to 2023" />
         <Education />
-        <Vista id="vista-night" place="Night falls" />
+        <Vista id="vista-night" />
         <Contact />
       </main>
       <footer className="footer">
