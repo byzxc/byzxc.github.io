@@ -663,6 +663,13 @@ export function createJourney(canvas, options = {}) {
       if (li === 3 && mascotState) drawMascot(mascotState, L, time);
     }
 
+    // phones skip the full-screen finishing passes, which cost the most to draw
+    if (lite) {
+      ctx.fillStyle = "rgba(20, 36, 60, 0.12)";
+      ctx.fillRect(0, 0, width, s);
+      return;
+    }
+
     // shafts of light from the sun over the scene
     drawRays(sunX, sunY, L, time, s);
 
@@ -752,7 +759,7 @@ export function createJourney(canvas, options = {}) {
     const lit = mix(mix(L.horizon, L.sunColor, 0.4), [255, 255, 255], day * 0.35);
     const shade = mix(L.top, L.fog, 0.5);
     const span = width * 1.6;
-    const list = lite ? world.clouds.slice(0, 4) : world.clouds;
+    const list = lite ? world.clouds.slice(0, 3) : world.clouds;
     list.forEach((c) => {
       const cx = ((((c.x - camX * 0.03 + time * c.speed) % 1) + 1) % 1) * span - width * 0.3;
       const cy = c.y * s;

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "../lib/motion";
+import { prefersReducedMotion, isPhone, isLowEnd } from "../lib/motion";
 import { createJourney } from "../lib/journey";
 import { buildMascotSheet } from "../lib/characters";
 
@@ -30,17 +30,18 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !canvas.getContext) return undefined;
-    const phone = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
+    const phone = isPhone();
     let journey = null;
     try {
-      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75, lite: phone });
+      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1 : 1.75, lite: phone });
     } catch {
       journey = null;
     }
     if (!journey) return undefined;
 
     const still = prefersReducedMotion();
-    const fps = phone ? 30 : 60;
+    // phones draw fewer frames, and slower phones fewer still
+    const fps = phone ? (isLowEnd() ? 20 : 30) : 60;
     let anchors = [];
     let cssW = 1;
     let cssH = 1;

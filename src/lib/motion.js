@@ -92,3 +92,16 @@ export function useInView(onEnter, threshold = 0.3) {
 
   return ref;
 }
+
+// phones and other touch screens, which get a lighter version of the moving
+// backgrounds
+export function isPhone() {
+  return (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
+}
+
+// devices with little memory or few cores, which get still versions instead
+export function isLowEnd() {
+  const mem = window.navigator.deviceMemory;
+  const cores = window.navigator.hardwareConcurrency;
+  return (mem && mem <= 4) || (cores && cores <= 4);
+}

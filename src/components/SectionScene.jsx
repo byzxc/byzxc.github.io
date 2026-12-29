@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "../lib/motion";
+import { prefersReducedMotion, isPhone } from "../lib/motion";
 
 // A faint animated pattern behind one section, so each part of the page has
 // its own scene: orbits round the photo in About, a network map behind
@@ -279,7 +279,8 @@ export default function SectionScene({ kind }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return undefined;
 
-    const still = prefersReducedMotion();
+    // on phones the faint section patterns are drawn once and stay still
+    const still = prefersReducedMotion() || isPhone();
     const state = {};
     let width = 0;
     let height = 0;

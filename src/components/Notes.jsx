@@ -14,35 +14,37 @@ function formatDate(iso) {
 function Note({ note, open, onToggle }) {
   const id = `note-${note.slug}`;
   return (
-    <article id={id} className={`note card reveal${open ? " is-open" : ""}`}>
-      <div className="note__meta mono">
-        {note.date && <time dateTime={note.date}>{formatDate(note.date)}</time>}
-        {note.draft && <span className="note__draft">Draft, not on the live site</span>}
-      </div>
-      <h3 className="note__title">{note.title}</h3>
-      {note.summary && <p className="note__summary">{note.summary}</p>}
-      {note.tags.length > 0 && (
-        <ul className="tags" aria-label="Tags">
-          {note.tags.map((t) => (
-            <li key={t} className="tag">
-              {t}
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && <div id={`${id}-body`} className="note__body">{renderMarkdown(note.body)}</div>}
-      {note.body && (
-        <button
-          type="button"
-          className="note__toggle"
-          aria-expanded={open}
-          aria-controls={`${id}-body`}
-          onClick={onToggle}
-        >
-          {open ? "Show less" : "Read note"}
-        </button>
-      )}
-    </article>
+    <div className="reveal">
+      <article id={id} className={`note card${open ? " is-open" : ""}`}>
+        <div className="note__meta mono">
+          {note.date && <time dateTime={note.date}>{formatDate(note.date)}</time>}
+          {note.draft && <span className="note__draft">Draft, not on the live site</span>}
+        </div>
+        <h3 className="note__title">{note.title}</h3>
+        {note.summary && <p className="note__summary">{note.summary}</p>}
+        {note.tags.length > 0 && (
+          <ul className="tags" aria-label="Tags">
+            {note.tags.map((t) => (
+              <li key={t} className="tag">
+                {t}
+              </li>
+            ))}
+          </ul>
+        )}
+        {open && <div id={`${id}-body`} className="note__body">{renderMarkdown(note.body)}</div>}
+        {note.body && (
+          <button
+            type="button"
+            className="note__toggle"
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            onClick={onToggle}
+          >
+            {open ? "Show less" : "Read note"}
+          </button>
+        )}
+      </article>
+    </div>
   );
 }
 

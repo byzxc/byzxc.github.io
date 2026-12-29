@@ -2437,3 +2437,13 @@ a.route__dot:hover::before {
     animation: none;
   }
 }
+
+/* phones: no blur behind the header, since blurring a moving background on
+   every frame is slow there */
+@media (max-width: 760px), (pointer: coarse) {
+  .nav--scrolled {
+    background: rgba(1, 4, 9, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

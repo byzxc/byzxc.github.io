@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createYard } from "../lib/yard3d";
-import { prefersReducedMotion } from "../lib/motion";
+import { prefersReducedMotion, isPhone, isLowEnd } from "../lib/motion";
 
 // The 3D container yard on the PSA page. It turns slowly by itself; drag
 // sideways to turn it yourself. It only draws while it's on screen.
@@ -11,7 +11,7 @@ export default function Yard3D() {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return undefined;
-    const phone = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
+    const phone = isPhone();
     let gl = null;
     let yard = null;
     try {
@@ -25,7 +25,8 @@ export default function Yard3D() {
       return undefined;
     }
 
-    const still = prefersReducedMotion();
+    // slower phones show a still yard that turns only when dragged
+    const still = prefersReducedMotion() || (phone && isLowEnd());
     const fps = phone ? 30 : 60;
     const view = { yaw: 2.5, pitch: 0.5, time: 3 };
     let visible = false;
@@ -36,7 +37,7 @@ export default function Yard3D() {
 
     const size = () => {
       const r = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 2);
       canvas.width = Math.max(1, Math.round(r.width * dpr));
       canvas.height = Math.max(1, Math.round(r.height * dpr));
       yard.resize(canvas.width, canvas.height);
