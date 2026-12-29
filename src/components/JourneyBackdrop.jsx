@@ -10,16 +10,22 @@ import { buildMascotSheet } from "../lib/characters";
 // walks along the path in front, turning the way you scroll; click it and it
 // jumps.
 
-// where along the world each section sits (in screen heights)
+// where along the world each part of the page sits (in screen heights): when
+// that part is in the middle of the screen, the journey is at that place
 const STOPS = [
-  ["top", 0.6],
-  ["about", 2.2],
-  ["experience", 3.9],
-  ["skills", 10.0],
-  ["projects", 13.3],
-  ["notes", 14.4],
-  ["education", 15.2],
-  ["contact", 17.6],
+  ["top", 0.8],
+  ["about", 2.6],
+  ["vista-city", 4.9],
+  ["experience", 6.7],
+  ["vista-port", 8.9],
+  ["skills", 10.3],
+  ["vista-sunset", 11.7],
+  ["projects", 13.1],
+  ["notes", 13.9],
+  ["vista-campus", 14.6],
+  ["education", 15.8],
+  ["vista-night", 17.9],
+  ["contact", 18.6],
 ];
 const JUMP_TIME = 0.9;
 
@@ -32,7 +38,7 @@ export default function JourneyBackdrop() {
     const phone = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 760;
     let journey = null;
     try {
-      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75 });
+      journey = createJourney(canvas, { mascot: buildMascotSheet(1), maxDpr: phone ? 1.25 : 1.75, lite: phone });
     } catch {
       journey = null;
     }
@@ -58,9 +64,12 @@ export default function JourneyBackdrop() {
       anchors = STOPS.map(([id, x]) => {
         const el = document.getElementById(id);
         if (!el) return null;
-        const top = el.getBoundingClientRect().top + window.scrollY;
-        return { y: Math.max(0, top - cssH * 0.35), x };
-      }).filter(Boolean);
+        const r = el.getBoundingClientRect();
+        // the scroll position that puts this part in the middle of the screen
+        return { y: Math.max(0, r.top + window.scrollY + r.height / 2 - cssH / 2), x };
+      })
+        .filter(Boolean)
+        .sort((p, q) => p.y - q.y);
     };
 
     const targetX = () => {

@@ -1926,3 +1926,145 @@ a:hover {
   z-index: 0;
   background: var(--bg);
 }
+
+/* Vistas: open stretches between sections where the journey shows through */
+.vista {
+  position: relative;
+  z-index: 1;
+  height: 62vh;
+  min-height: 320px;
+  pointer-events: none;
+}
+
+.vista__inner {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 28px;
+}
+
+.vista__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border: 1px solid rgba(240, 246, 252, 0.18);
+  border-radius: 2em;
+  background: rgba(1, 4, 9, 0.55);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vista__when {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* the sections sit closer to the scene: lighter boxes, and titles that read
+   over a bright sky */
+.card,
+.stat,
+.stat:hover {
+  background: rgba(13, 17, 23, 0.8);
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .card,
+  .stats {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+.section {
+  border-top: 0;
+}
+
+.section__header,
+.hero__title,
+.hero__tagline,
+.hero__intro,
+.section__lead {
+  text-shadow: 0 1px 2px rgba(1, 4, 9, 0.6), 0 2px 18px rgba(1, 4, 9, 0.55);
+}
+
+.section__title {
+  border-bottom-color: rgba(240, 246, 252, 0.14);
+}
+
+@media (max-width: 760px) {
+  .vista {
+    height: 46vh;
+    min-height: 260px;
+  }
+}
+
+/* Easier reading -----------------------------------------------------------
+   Solid boxes behind the words, brighter body text and a little more room
+   between lines. The scenes still show in full in the open stretches. */
+.card,
+.stat,
+.stat:hover {
+  background: #0d1117;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.stats {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* each section's title sits on its own dark panel */
+.section__header {
+  padding: 16px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(13, 17, 23, 0.9);
+  text-shadow: none;
+}
+
+.section__title {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.section__lead {
+  padding: 14px 22px;
+  margin: -24px 0 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(13, 17, 23, 0.9);
+  max-width: none;
+  text-shadow: none;
+}
+
+.hero::before {
+  background: linear-gradient(90deg, rgba(13, 17, 23, 0.92) 0%, rgba(13, 17, 23, 0.75) 45%, rgba(13, 17, 23, 0) 80%),
+    linear-gradient(0deg, rgba(13, 17, 23, 0.75) 0%, rgba(13, 17, 23, 0) 30%);
+}
+
+.hero__tagline {
+  color: #d1d9e0;
+}
+
+.hero__intro,
+.role__bullets li,
+.about__text p,
+.contact__text,
+.education__degree,
+.project p,
+.note p {
+  color: #c9d1d9;
+  line-height: 1.7;
+}
+
+.role__bullets li {
+  font-size: 15.5px;
+}
+
+.section-scene {
+  opacity: 0.18;
+}
