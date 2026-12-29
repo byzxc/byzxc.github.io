@@ -2,6 +2,7 @@ import React from "react";
 import ScrambleText from "./ScrambleText";
 import SectionScene from "./SectionScene";
 
+
 export default function Section({ id, title, kicker, scene, children }) {
   return (
     <section id={id} className="section" aria-labelledby={`${id}-title`}>

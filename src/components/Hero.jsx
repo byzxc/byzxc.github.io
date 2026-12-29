@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { profile, highlights } from "../data/profile";
 import { GitHubIcon, LinkedInIcon, PinIcon } from "./Icons";
-import AsciiField from "./AsciiField";
 import CountUp from "./CountUp";
 import VenomLink from "./VenomLink";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
@@ -64,8 +63,6 @@ export default function Hero() {
 
   return (
     <section id="top" className="hero" ref={heroRef}>
-      <div className="hero__glow" aria-hidden="true" />
-      <AsciiField />
       <div className="container">
         <p className="hero__eyebrow">
           <span className="status-dot" aria-hidden="true" />

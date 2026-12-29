@@ -12,7 +12,7 @@ const SCALE = 1.35; // matches the photo's zoom in styles.css
 const ORIGIN_X = 0.3;
 const ORIGIN_Y = 0.72;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const TEAL = [94, 234, 212];
+const TEAL = [68, 147, 248];
 
 function buildParticles(img, w, h) {
   const off = document.createElement("canvas");
