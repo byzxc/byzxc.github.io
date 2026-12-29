@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { prefersReducedMotion, hasFinePointer } from "../lib/motion";
 import { createSkyline, RIPPLE_SLOTS, SPACING } from "../lib/skyline";
 import { buildMascotSheet, drawMascot } from "../lib/characters";
+import { createTextAreas } from "../lib/textAreas";
 import PageBackdrop from "./PageBackdrop";
 
 // The page background: a WebGL skyline of glowing columns (see lib/skyline.js)
@@ -58,6 +59,9 @@ export default function Backdrop3D() {
     const ripples = new Float32Array(RIPPLE_SLOTS * 4);
     let nextRipple = 0;
     const jumps = MASCOTS.map(() => -10);
+    // each mascot fades out while it would cross words or content, and back in over open space
+    const shown = MASCOTS.map(() => 0);
+    const textAreas = createTextAreas();
     const hits = [];
     const view = { x: 0, y: 0, tx: 0, ty: 0 };
     let cssW = 1;
@@ -76,6 +80,7 @@ export default function Backdrop3D() {
       const dpr = window.devicePixelRatio || 1;
       scene.resize(cssW, cssH, dpr);
       ratio = scene.size.width / cssW;
+      textAreas.refresh();
       flatRatio = Math.min(dpr, 2);
       flat.width = Math.round(cssW * flatRatio);
       flat.height = Math.round(cssH * flatRatio);
@@ -125,7 +130,11 @@ export default function Backdrop3D() {
         if (!p) return;
         const d = m.size * p.scale;
         if (p.x < -d * 2 || p.x > cssW + d * 2 || p.y < -d * 2 || p.y > cssH + d * 2) return;
-        ctx.globalAlpha = 0.95;
+        // the mascot with its hands
+        const blocked = textAreas.covers(p.x - d * 0.95, p.y - d * 0.7, p.x + d * 0.95, p.y + d * 0.6, window.performance.now());
+        shown[i] = still ? (blocked ? 0 : 1) : Math.min(1, Math.max(0, shown[i] + (blocked ? -0.12 : 0.05)));
+        if (shown[i] < 0.02) return;
+        ctx.globalAlpha = 0.95 * shown[i];
         drawMascot(ctx, sheet, {
           who: m.who,
           x: p.x,
@@ -138,7 +147,7 @@ export default function Backdrop3D() {
           shadowY: g ? g.y : null,
           shadowAlpha: 0.35,
         });
-        hits.push({ i, x: p.x, y: p.y, r: d * 0.6 });
+        if (shown[i] > 0.5) hits.push({ i, x: p.x, y: p.y, r: d * 0.6 });
       });
       ctx.globalAlpha = 1;
     };
