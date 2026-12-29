@@ -77,12 +77,13 @@ function useTimelineProgress() {
   return ref;
 }
 
-export default function Experience() {
+export default function Experience({ company, kicker = "Experience", title = "Where I've worked" }) {
   const timelineRef = useTimelineProgress();
+  const jobs = company ? experience.filter((job) => job.company === company) : experience;
   return (
-    <Section id="experience" scene="network" kicker="Experience" title="Where I've worked">
+    <Section id="experience" scene="network" kicker={kicker} title={title}>
       <ol className="timeline" ref={timelineRef}>
-        {experience.map((job) => (
+        {jobs.map((job) => (
           <li className="timeline__item reveal" key={job.company}>
             <span className="timeline__dot" aria-hidden="true" />
             <div className="card">

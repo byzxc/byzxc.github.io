@@ -1,0 +1,516 @@
+// A small 3D container yard drawn with plain WebGL (no libraries), for the
+// PSA page: two blocks of stacked containers, a yard gantry crane rolling
+// along one block and lifting a box, trucks in the lane, a quay crane and a
+// ship at the berth behind. Late-afternoon sun with soft shadows, to match the
+// journey's light at the port.
+//
+// createYard(gl, { shadowSize }) returns { resize, render, dispose } or null.
+
+const L = 12.2; // a 40-foot container
+const W = 2.44;
+const H = 2.6;
+
+const BOX_COLORS = [
+  [44, 92, 140],
+  [150, 52, 42],
+  [52, 112, 72],
+  [192, 112, 44],
+  [112, 118, 124],
+  [120, 80, 50],
+  [210, 205, 195],
+];
+
+// kinds of surface, read by the shader
+// the card's background colour, which the far distance fades into
+export const FOG = [18 / 255, 26 / 255, 38 / 255];
+
+const PLAIN = 0;
+const CONTAINER = 1;
+const LAMP = 2;
+const WATER = 3;
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// --- geometry ---------------------------------------------------------------
+// one vertex: position 3, normal 3, colour 3, face uv 2, face size 2, kind 1
+const STRIDE = 14;
+
+function mesh() {
+  const v = [];
+  const rgb = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
+  const quad = (p0, p1, p2, p3, n, col, w, h, kind) => {
+    const c = rgb(col);
+    const pts = [
+      [p0, 0, 0],
+      [p1, 1, 0],
+      [p2, 1, 1],
+      [p0, 0, 0],
+      [p2, 1, 1],
+      [p3, 0, 1],
+    ];
+    pts.forEach(([p, u, t]) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], u, t, w, h, kind));
+  };
+  // a box from its lowest corner (x, y, z) and its size
+  const box = (x, y, z, sx, sy, sz, col, kind = PLAIN) => {
+    const X = x + sx;
+    const Y = y + sy;
+    const Z = z + sz;
+    quad([x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z], [0, 0, 1], col, sx, sy, kind);
+    quad([X, y, z], [x, y, z], [x, Y, z], [X, Y, z], [0, 0, -1], col, sx, sy, kind);
+    quad([X, y, Z], [X, y, z], [X, Y, z], [X, Y, Z], [1, 0, 0], col, sz, sy, kind);
+    quad([x, y, z], [x, y, Z], [x, Y, Z], [x, Y, z], [-1, 0, 0], col, sz, sy, kind);
+    quad([x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z], [0, 1, 0], col, sx, sz, kind);
+    quad([x, y, z], [X, y, z], [X, y, Z], [x, y, Z], [0, -1, 0], col, sx, sz, kind);
+  };
+  return { v, box };
+}
+
+function buildStatic() {
+  const m = mesh();
+  const r = rng(7);
+  const pick = () => BOX_COLORS[Math.floor(r() * BOX_COLORS.length)];
+
+  // ground, the quay's edge and the sea
+  m.box(-240, -0.4, -240, 480, 0.4, 266, [46, 50, 56]);
+  m.box(-240, -0.4, 26, 480, 0.4, 6, [88, 90, 92]);
+  m.box(-240, -1.6, 32, 480, 0.2, 240, [22, 44, 66], WATER);
+  // lane markings
+  [-4.6, 2.6].forEach((z) => m.box(-60, 0, z, 120, 0.03, 0.18, [168, 140, 60]));
+  for (let x = -58; x < 60; x += 8) m.box(x, 0, -1.1, 4, 0.03, 0.14, [150, 150, 150]);
+  // crane rails along the quay
+  [27.2, 31.2].forEach((z) => m.box(-120, 0, z, 240, 0.15, 0.25, [70, 70, 72]));
+
+  // two yard blocks of stacked containers, with the truck lane between
+  const blocks = [-23, 4];
+  blocks.forEach((z0, bi) => {
+    for (let bay = 0; bay < 5; bay += 1) {
+      for (let row = 0; row < 6; row += 1) {
+        const edge = bay === 0 || bay === 4;
+        let tiers = Math.floor(r() * 5);
+        if (edge) tiers = Math.min(tiers, 2);
+        if (bi === 1 && bay === 2 && row < 3) tiers = Math.min(tiers, 1); // where the crane works
+        const x = -33 + bay * (L + 1.0);
+        const z = z0 + row * (W + 0.45);
+        for (let t = 0; t < tiers; t += 1) m.box(x, t * H, z, L, H - 0.04, W, pick(), CONTAINER);
+      }
+    }
+  });
+
+  // tall yard lights
+  [
+    [-40, -26],
+    [36, -26],
+    [-40, 22],
+    [36, 22],
+    [0, -26],
+  ].forEach(([x, z]) => {
+    m.box(x, 0, z, 0.5, 26, 0.5, [80, 84, 90]);
+    m.box(x - 1.6, 26, z - 0.6, 3.7, 0.5, 1.7, [80, 84, 90]);
+    m.box(x - 1.4, 25.7, z - 0.4, 3.3, 0.32, 1.3, [255, 206, 140], LAMP);
+  });
+
+  // a quay crane at the berth
+  const qc = [96, 112, 128];
+  [-6, 6].forEach((x) => {
+    [27, 31].forEach((z) => m.box(x - 0.6, 0, z, 1.2, 30, 1.2, qc));
+    m.box(x - 0.5, 14, 27, 1.0, 1.0, 5.2, qc);
+  });
+  m.box(-6.6, 29, 27, 13.2, 1.4, 5.2, qc);
+  m.box(-1.2, 30, 10, 2.4, 1.6, 52, qc); // boom
+  m.box(-0.8, 30.8, 22, 1.6, 9, 1.6, qc); // apex
+  m.box(-2.2, 28.2, 40, 4.4, 1.8, 3.2, [60, 66, 74]); // trolley
+
+  // a ship at the berth with containers on deck
+  m.box(-44, -1.4, 35, 88, 6, 15, [44, 54, 70]);
+  m.box(-44, 4.6, 35, 88, 0.4, 15, [120, 46, 40]);
+  m.box(30, 4.6, 37, 10, 12, 11, [205, 205, 200]); // bridge
+  m.box(32, 16.6, 39, 6, 1.2, 7, [60, 66, 74]);
+  for (let bay = 0; bay < 5; bay += 1) {
+    for (let row = 0; row < 5; row += 1) {
+      const tiers = 1 + Math.floor(r() * 4);
+      for (let t = 0; t < tiers; t += 1) m.box(-40 + bay * (L + 0.6), 5 + t * H, 36.4 + row * (W + 0.1), L, H - 0.04, W, pick(), CONTAINER);
+    }
+  }
+  return new Float32Array(m.v);
+}
+
+// the yard gantry crane, in its own frame: it rolls along x
+const RTG_Z0 = 4 - 2.2;
+const RTG_Z1 = 4 + 6 * (W + 0.45) + 1.6;
+const RTG_TOP = 17;
+
+function buildGantry() {
+  const m = mesh();
+  const c = [196, 162, 76];
+  const dark = [70, 70, 72];
+  [RTG_Z0, RTG_Z1].forEach((z) => {
+    [-3.4, 3.4].forEach((x) => m.box(x - 0.45, 0.9, z - 0.45, 0.9, RTG_TOP - 0.9, 0.9, c));
+    m.box(-4.3, 0, z - 0.7, 8.6, 0.9, 1.4, dark); // wheels and sill
+    m.box(-3.9, RTG_TOP - 1.2, z - 0.5, 7.8, 1.2, 1.0, c);
+  });
+  [-3.4, 3.4].forEach((x) => m.box(x - 0.5, RTG_TOP, RTG_Z0 - 0.6, 1.0, 1.3, RTG_Z1 - RTG_Z0 + 1.2, c));
+  m.box(-3.9, RTG_TOP + 1.3, RTG_Z1 - 2.6, 7.8, 2.0, 2.6, [210, 210, 205]); // engine house
+  return new Float32Array(m.v);
+}
+
+// the trolley, spreader and the box it carries: moves along z and up and down
+function buildTrolley() {
+  const m = mesh();
+  m.box(-3.8, RTG_TOP + 1.3, -1.6, 7.6, 1.4, 3.2, [180, 150, 70]);
+  return new Float32Array(m.v);
+}
+
+function buildLoad(withBox, color) {
+  const m = mesh();
+  m.box(-L / 2, 0, -W / 2, L, 0.35, W, [60, 60, 62]); // spreader
+  if (withBox) m.box(-L / 2, -H + 0.02, -W / 2, L, H - 0.04, W, color, CONTAINER);
+  return new Float32Array(m.v);
+}
+
+// four hoist cables, one unit tall: stretched to reach the trolley
+function buildCables() {
+  const m = mesh();
+  [-2.5, 2.5].forEach((x) => [-0.9, 0.9].forEach((z) => m.box(x - 0.06, 0, z - 0.06, 0.12, 1, 0.12, [30, 30, 30])));
+  return new Float32Array(m.v);
+}
+
+function buildTruck(color) {
+  const m = mesh();
+  m.box(L / 2 + 0.3, 0.5, -1.2, 3, 2.6, 2.4, [214, 214, 210]); // cab
+  m.box(L / 2 + 0.5, 2.2, -1.1, 2.6, 0.9, 2.2, [40, 46, 56]); // windows
+  m.box(-L / 2, 0.5, -1.15, L + 0.4, 0.5, 2.3, [50, 50, 54]); // chassis
+  m.box(-L / 2, 0, -1.2, L + 3.6, 0.6, 2.4, [24, 24, 26]); // wheels
+  m.box(-L / 2, 1.0, -W / 2, L, H - 0.04, W, color, CONTAINER);
+  m.box(L / 2 + 3.25, 1.0, 0.7, 0.1, 0.4, 0.4, [255, 236, 200], LAMP); // headlights
+  m.box(L / 2 + 3.25, 1.0, -1.1, 0.1, 0.4, 0.4, [255, 236, 200], LAMP);
+  return new Float32Array(m.v);
+}
+
+// --- matrices ---------------------------------------------------------------
+const mul = (a, b) => {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c += 1)
+    for (let r = 0; r < 4; r += 1) {
+      let s = 0;
+      for (let k = 0; k < 4; k += 1) s += a[k * 4 + r] * b[c * 4 + k];
+      o[c * 4 + r] = s;
+    }
+  return o;
+};
+const translate = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+const scaleY = (k) => new Float32Array([1, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const rotateY = (a) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+};
+const perspective = (fov, aspect, near, far) => {
+  const f = 1 / Math.tan(fov / 2);
+  const nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+};
+const ortho = (l, r, b, t, n, f) =>
+  new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]);
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const lookAt = (eye, at, up) => {
+  const z = norm(sub(eye, at));
+  const x = norm(cross(up, z));
+  const y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+};
+
+// --- shaders ----------------------------------------------------------------
+const VS = `
+attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute vec4 aUv; attribute float aKind;
+uniform mat4 uViewProj; uniform mat4 uModel; uniform mat4 uLight;
+varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
+void main() {
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vWorld = w.xyz;
+  vN = mat3(uModel) * aNormal;
+  vColor = pow(aColor, vec3(2.2));
+  vUv = aUv;
+  vKind = aKind;
+  vLightPos = uLight * w;
+  gl_Position = uViewProj * w;
+}`;
+
+const FS = `
+precision highp float;
+varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
+uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uBounce; uniform vec3 uFog; uniform vec3 uEye;
+uniform sampler2D uShadow; uniform float uTexel; uniform float uShadowOn;
+float unpack(vec4 c) { return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float shadowAt(vec3 p) {
+  if (uShadowOn < 0.5) return 1.0;
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 1.0;
+  float lit = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    float d = unpack(texture2D(uShadow, p.xy + vec2(float(i), float(j)) * uTexel));
+    lit += p.z - 0.0018 > d ? 0.0 : 1.0;
+  }
+  return lit / 9.0;
+}
+void main() {
+  vec3 n = normalize(vN);
+  vec3 base = vColor;
+  float kind = vKind;
+  if (kind > 1.5 && kind < 2.5) { gl_FragColor = vec4(pow(vColor * 1.25, vec3(1.0/2.2)), 1.0); return; }
+  bool side = abs(n.y) < 0.5;
+  // ribbed container walls
+  if (kind > 0.5 && kind < 1.5 && side) {
+    float s = fract(vUv.x * vUv.z * 2.6);
+    base *= 0.82 + 0.18 * smoothstep(0.15, 0.45, s) * (1.0 - smoothstep(0.65, 0.95, s));
+  }
+  // darker edges, so each box reads on its own
+  vec2 m = min(vUv.xy, 1.0 - vUv.xy) * vUv.zw;
+  base *= mix(0.62, 1.0, smoothstep(0.0, 0.14, min(m.x, m.y)));
+  // a little shade where walls meet the ground
+  float ao = side ? mix(0.5, 1.0, smoothstep(0.0, 2.4, vWorld.y)) : 1.0;
+  vec3 lp = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
+  float sh = shadowAt(lp);
+  float ndl = max(dot(n, uSun), 0.0);
+  vec3 hemi = mix(uBounce, uSky, n.y * 0.5 + 0.5);
+  vec3 col = base * (hemi * ao + uSunCol * ndl * sh);
+  vec3 v = normalize(uEye - vWorld);
+  if (kind > 2.5) {
+    float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 80.0);
+    float ripple = sin(vWorld.x * 0.7 + vWorld.z * 0.3) * sin(vWorld.z * 1.3) * 0.5 + 0.5;
+    col += uSunCol * spec * (0.4 + 0.6 * ripple) * sh;
+  }
+  col = col / (col + vec3(0.85)) * 1.55;
+  col = pow(col, vec3(1.0/2.2));
+  // far away fades into the card's own colour, so the ground has no edge
+  float dist = length(uEye - vWorld);
+  col = mix(col, uFog, smoothstep(90.0, 330.0, dist));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const SVS = `
+attribute vec3 aPos; uniform mat4 uLight; uniform mat4 uModel;
+void main() { gl_Position = uLight * uModel * vec4(aPos, 1.0); }`;
+
+const SFS = `
+precision highp float;
+vec4 pack(float d) {
+  vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * d);
+  return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0);
+}
+void main() { gl_FragColor = pack(gl_FragCoord.z); }`;
+
+function program(gl, vs, fs) {
+  const make = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, make(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, make(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, "aPos");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+  return p;
+}
+
+export function createYard(gl, options = {}) {
+  if (!gl) return null;
+  const main = program(gl, VS, FS);
+  const shade = program(gl, SVS, SFS);
+  const loc = (p, n) => gl.getUniformLocation(p, n);
+  const attr = ["aPos", "aNormal", "aColor", "aUv", "aKind"].map((n) => gl.getAttribLocation(main, n));
+  const sizes = [3, 3, 3, 4, 1];
+
+  const upload = (data) => {
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return { buf, count: data.length / STRIDE };
+  };
+  const loadColor = BOX_COLORS[3];
+  const parts = {
+    yard: upload(buildStatic()),
+    gantry: upload(buildGantry()),
+    trolley: upload(buildTrolley()),
+    loaded: upload(buildLoad(true, loadColor)),
+    empty: upload(buildLoad(false)),
+    cables: upload(buildCables()),
+    truckA: upload(buildTruck(BOX_COLORS[0])),
+    truckB: upload(buildTruck(BOX_COLORS[1])),
+  };
+
+  // shadow map: depth packed into an ordinary colour texture, so it works everywhere
+  const size = options.shadowSize || 1024;
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadowTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  const shadowOn = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // late-afternoon sun, low in the west
+  const sun = norm([0.7, 0.4, -0.55]);
+  const lightView = lookAt([sun[0] * 120, sun[1] * 120, sun[2] * 120], [0, 0, 4], [0, 1, 0]);
+  const lightMat = mul(ortho(-80, 80, -60, 60, 10, 260), lightView);
+
+  let width = 1;
+  let height = 1;
+
+  const bind = (part, shadowPass) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, part.buf);
+    if (shadowPass) {
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE * 4, 0);
+      return;
+    }
+    let off = 0;
+    attr.forEach((a, i) => {
+      if (a >= 0) {
+        gl.enableVertexAttribArray(a);
+        gl.vertexAttribPointer(a, sizes[i], gl.FLOAT, false, STRIDE * 4, off * 4);
+      }
+      off += sizes[i];
+    });
+  };
+
+  // where each moving thing is at time t
+  const layout = (t) => {
+    const cycle = (t % 24) / 24; // the gantry's work cycle
+    const gx = -33 + 2 * (L + 1) + L / 2 + Math.sin(t * 0.08) * 9;
+    // trolley travels across the rows, the spreader drops, lifts a box, carries it back
+    const ph = cycle * 4;
+    const row = (n) => RTG_Z0 + 2.2 + n * (W + 0.45) + W / 2;
+    const zA = row(0.5);
+    const zB = row(4.5);
+    let tz;
+    let drop;
+    let carrying;
+    if (ph < 1) {
+      tz = zA + (zB - zA) * (0.5 - 0.5 * Math.cos(ph * Math.PI));
+      drop = 0;
+      carrying = false;
+    } else if (ph < 2) {
+      tz = zB;
+      drop = Math.sin((ph - 1) * Math.PI);
+      carrying = ph > 1.5;
+    } else if (ph < 3) {
+      tz = zB + (zA - zB) * (0.5 - 0.5 * Math.cos((ph - 2) * Math.PI));
+      drop = 0;
+      carrying = true;
+    } else {
+      tz = zA;
+      drop = Math.sin((ph - 3) * Math.PI);
+      carrying = ph < 3.5;
+    }
+    const hoistY = RTG_TOP - 1.2 - drop * 8.5;
+    const lane = (speed, offset) => {
+      const span = 130;
+      const p = ((t * speed + offset) % span + span) % span;
+      return p - span / 2;
+    };
+    return [
+      { part: parts.gantry, model: translate(gx, 0, 0) },
+      { part: parts.trolley, model: translate(gx, 0, tz) },
+      { part: carrying ? parts.loaded : parts.empty, model: translate(gx, hoistY, tz) },
+      { part: parts.cables, model: mul(translate(gx, hoistY + 0.35, tz), scaleY(RTG_TOP + 1.3 - hoistY - 0.35)) },
+      { part: parts.truckA, model: translate(lane(7, 0), 0, -2.6) },
+      { part: parts.truckB, model: mul(translate(-lane(5.5, 50), 0, 0.6), rotateY(Math.PI)) },
+    ];
+  };
+
+  const identity = translate(0, 0, 0);
+
+  const resize = (w, h) => {
+    width = Math.max(1, w);
+    height = Math.max(1, h);
+  };
+
+  // view: { yaw, pitch, time }
+  const render = (view) => {
+    const t = view.time || 0;
+    const moving = [{ part: parts.yard, model: identity }, ...layout(t)];
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+
+    if (shadowOn) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, size, size);
+      gl.clearColor(1, 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(shade);
+      gl.uniformMatrix4fv(loc(shade, "uLight"), false, lightMat);
+      moving.forEach(({ part, model }) => {
+        gl.uniformMatrix4fv(loc(shade, "uModel"), false, model);
+        bind(part, true);
+        gl.drawArrays(gl.TRIANGLES, 0, part.count);
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const target = [0, 2, 7];
+    const dist = view.distance || 138;
+    const eye = [
+      target[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist,
+      target[1] + Math.sin(view.pitch) * dist,
+      target[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist,
+    ];
+    const viewProj = mul(perspective(((width < height * 1.5 ? 36 : 30) * Math.PI) / 180, width / height, 2, 800), lookAt(eye, target, [0, 1, 0]));
+    gl.useProgram(main);
+    gl.uniformMatrix4fv(loc(main, "uViewProj"), false, viewProj);
+    gl.uniformMatrix4fv(loc(main, "uLight"), false, lightMat);
+    gl.uniform3fv(loc(main, "uSun"), sun);
+    gl.uniform3fv(loc(main, "uSunCol"), [2.7, 1.85, 1.1]);
+    gl.uniform3fv(loc(main, "uSky"), [0.25, 0.31, 0.44]);
+    gl.uniform3fv(loc(main, "uBounce"), [0.16, 0.13, 0.11]);
+    gl.uniform3fv(loc(main, "uFog"), FOG);
+    gl.uniform3fv(loc(main, "uEye"), eye);
+    gl.uniform1f(loc(main, "uTexel"), 1 / size);
+    gl.uniform1f(loc(main, "uShadowOn"), shadowOn ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(loc(main, "uShadow"), 0);
+    moving.forEach(({ part, model }) => {
+      gl.uniformMatrix4fv(loc(main, "uModel"), false, model);
+      bind(part, false);
+      gl.drawArrays(gl.TRIANGLES, 0, part.count);
+    });
+  };
+
+  const dispose = () => {
+    Object.values(parts).forEach((p) => gl.deleteBuffer(p.buf));
+    gl.deleteTexture(shadowTex);
+    gl.deleteRenderbuffer(depth);
+    gl.deleteFramebuffer(fbo);
+    gl.deleteProgram(main);
+    gl.deleteProgram(shade);
+  };
+
+  return { resize, render, dispose };
+}
