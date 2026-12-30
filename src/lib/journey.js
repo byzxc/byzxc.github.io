@@ -130,7 +130,7 @@ function buildWorld() {
       if (li === 0) return; // the far hills are one long ridge, drawn apart
       if (li === 1) {
         if (z === "dawn") scatter(items, rnd, a + 0.25, b, 0.012, 0.035, (x, r) => ({ type: "tower", x, w: 0.012 + r() * 0.02, h: 0.03 + r() * r() * 0.09, lit: [] }));
-        if (z === "city") scatter(items, rnd, a, b, 0.01, 0.03, (x, r) => ({ type: "tower", x, w: 0.018 + r() * 0.03, h: 0.06 + r() * r() * 0.22, spire: r() < 0.2, lit: [] }));
+        if (z === "city") scatter(items, rnd, a, b, 0.01, 0.03, (x, r) => ({ type: "tower", x, w: 0.018 + r() * 0.03, h: 0.06 + r() * r() * 0.22, spire: r() < 0.2, lit: windows(r, 4, 10, 0.2) }));
         if (z === "port" || z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.08, 0.22, (x, r) => ({ type: "ship", x, w: 0.08 + r() * 0.08, h: 0.012 + r() * 0.01 }));
         if (z === "port") scatter(items, rnd, a, b, 0.04, 0.09, (x, r) => ({ type: "crane", x, h: 0.07 + r() * 0.03, w: 0.03, lit: false }));
         if (z === "campus") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "building", x, w: 0.05 + r() * 0.06, h: 0.02 + r() * 0.02, lit: windows(r, 6, 2, 0.4) }));
@@ -138,7 +138,7 @@ function buildWorld() {
       }
       if (li === 2) {
         if (z === "dawn") scatter(items, rnd, a, b, 0.03, 0.09, (x, r) => ({ type: "tree", x, s: 0.03 + r() * 0.03 }));
-        if (z === "city") scatter(items, rnd, a, b, 0.012, 0.05, (x, r) => ({ type: "tower", x, w: 0.04 + r() * 0.05, h: 0.12 + r() * r() * 0.3, spire: r() < 0.15, lit: windows(r, 5, 14, 0.18) }));
+        if (z === "city") scatter(items, rnd, a, b, 0.012, 0.05, (x, r) => ({ type: "tower", x, w: 0.04 + r() * 0.05, h: 0.12 + r() * r() * 0.3, spire: r() < 0.15, lit: windows(r, 5, 14, 0.24) }));
         if (z === "port") {
           // the container yard: long blocks of stacked boxes, gantry cranes
           // straddling them, and tall light masts
@@ -154,8 +154,8 @@ function buildWorld() {
         if (z === "coast") items.push({ type: "lighthouse", x: a + (b - a) * 0.5, h: 0.2 });
       }
       if (li === 3) {
-        if (z === "dawn") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.05 }));
-        if (z === "city") scatter(items, rnd, a, b, 0.12, 0.3, (x, r) => ({ type: "tower", x, w: 0.07 + r() * 0.06, h: 0.16 + r() * 0.22, lit: windows(r, 7, 24, 0.14) }));
+        if (z === "dawn") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.05, palm: r() < 0.22 }));
+        if (z === "city") scatter(items, rnd, a, b, 0.12, 0.3, (x, r) => ({ type: "tower", x, w: 0.07 + r() * 0.06, h: 0.16 + r() * 0.22, lit: windows(r, 7, 24, 0.24) }));
         if (z === "port") {
           scatter(items, rnd, a, b, 0.14, 0.2, (x, r) => ({ type: "containers", x, w: 0.14 + r() * 0.08, rows: 3 + Math.floor(r() * 3), seed: Math.floor(r() * 1e6) }));
           scatter(items, rnd, a, b, 0.4, 0.6, (x, r) => ({ type: "rtg", x, w: 0.2, h: 0.2 + r() * 0.03, seed: r() * 10 }));
@@ -260,6 +260,7 @@ export function createJourney(canvas, options = {}) {
     canvas.width = Math.round(cssW * ratio);
     canvas.height = Math.round(cssH * ratio);
     grainPattern = ctx.createPattern(grain, "repeat");
+    facadeCache.clear();
   };
 
   const H = () => height;
@@ -276,6 +277,397 @@ export function createJourney(canvas, options = {}) {
     }
   };
 
+  // Towers have real facades: glass curtain walls, strip windows or punched
+  // windows in stone, drawn from a small one-window pattern per layer, style
+  // and light, so a whole face costs one fill. The sun lights one side, the
+  // sky shows in the glass, offices glow a little by day and much more at night.
+  const facadeCache = new Map();
+  const CELL = [0, 0.0045, 0.0065, 0.0095];
+  const cellSize = (li, style) => {
+    const h = Math.max(2.5, H() * CELL[li]);
+    return [h * (style === 0 ? 1.25 : style === 1 ? 1.7 : 1.1), h];
+  };
+  const facadePattern = (li, style, L) => {
+    const key = `${li}|${style}|${L.ink.map((c) => Math.round(c / 6)).join(",")}|${L.top.map((c) => Math.round(c / 10)).join(",")}`;
+    let pat = facadeCache.get(key);
+    if (pat) return pat;
+    if (facadeCache.size > 80) facadeCache.clear();
+    const [cwu, chu] = cellSize(li, style);
+    const cw = Math.max(2, Math.round(cwu * ratio));
+    const ch = Math.max(2, Math.round(chu * ratio));
+    const tile = doc.createElement("canvas");
+    tile.width = cw;
+    tile.height = ch;
+    const t = tile.getContext("2d");
+    const haze = LAYERS[li].haze;
+    const base = mix(L.ink, L.fog, haze);
+    const sky = mix(L.top, L.horizon, 0.45);
+    const near = 1 - haze;
+    const glass = mix(base, sky, 0.22 * near);
+    const dark = mix(base, [0, 0, 0], 0.3 * near);
+    const stone = mix(base, mix(L.fog, L.horizon, 0.3), 0.16 * near);
+    if (style === 0) {
+      t.fillStyle = css(glass);
+      t.fillRect(0, 0, cw, ch);
+      t.fillStyle = css(dark);
+      t.fillRect(cw - Math.max(1, cw * 0.1), 0, Math.max(1, cw * 0.1), ch); // mullion
+      t.fillRect(0, ch - Math.max(1, ch * 0.2), cw, Math.max(1, ch * 0.2)); // floor slab
+    } else if (style === 1) {
+      t.fillStyle = css(stone);
+      t.fillRect(0, 0, cw, ch);
+      t.fillStyle = css(mix(glass, [0, 0, 0], 0.15 * near));
+      t.fillRect(0, 0, cw, Math.max(1, ch * 0.58)); // a band of windows
+      t.fillStyle = css(dark);
+      t.fillRect(cw - 1, 0, 1, Math.max(1, ch * 0.58));
+    } else {
+      t.fillStyle = css(stone);
+      t.fillRect(0, 0, cw, ch);
+      t.fillStyle = css(mix(dark, sky, 0.12 * near));
+      t.fillRect(Math.round(cw * 0.22), Math.round(ch * 0.18), Math.max(1, Math.round(cw * 0.56)), Math.max(1, Math.round(ch * 0.55)));
+    }
+    pat = ctx.createPattern(tile, "repeat");
+    // drawn at the screen's own sharpness, then scaled back to page units
+    const Matrix = options.DOMMatrix || (typeof window !== "undefined" ? window.DOMMatrix : null);
+    if (pat && pat.setTransform && Matrix) pat.setTransform(new Matrix().scale(1 / ratio));
+    facadeCache.set(key, pat);
+    return pat;
+  };
+
+  const drawTower = (it, x, base, L, li) => {
+    const s = H();
+    const w = it.w * s;
+    const h = it.h * s;
+    const haze = LAYERS[li].haze;
+    const near = 1 - haze;
+    const night = L.night;
+    const hash = Math.abs(Math.sin(it.x * 91.7)) * 43758.5453;
+    const pick = hash - Math.floor(hash);
+    const style = pick < 0.45 ? 0 : pick < 0.75 ? 1 : 2;
+    const setback = li >= 2 && (pick * 7) % 1 > 0.55;
+    const parts = setback
+      ? [
+          [x - w / 2, base - h * 0.78, w, h * 0.78],
+          [x - w * 0.36, base - h, w * 0.72, h * 0.22],
+        ]
+      : [[x - w / 2, base - h, w, h]];
+    const pat = facadePattern(li, style, L);
+    const [cw, ch] = cellSize(li, style);
+    const sunSide = L.sun[0] * width > x ? 1 : -1;
+    parts.forEach(([px, py, pw, ph]) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = pat || css(mix(L.ink, L.fog, haze));
+      ctx.fillRect(0, 0, pw, ph);
+      // the sky's reflection, brighter higher up
+      const g = ctx.createLinearGradient(0, 0, 0, ph);
+      g.addColorStop(0, css(mix(L.top, L.horizon, 0.6), 0.16 * near));
+      g.addColorStop(1, css(L.ink, 0.12 * near));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, pw, ph);
+      // the side facing the sun catches the light; the other side is in shade
+      const edge = Math.max(1, pw * 0.14);
+      ctx.fillStyle = css(L.sunColor, 0.2 * near * (1 - night));
+      ctx.fillRect(sunSide > 0 ? pw - edge : 0, 0, edge, ph);
+      ctx.fillStyle = css(L.ink, 0.18 * near);
+      ctx.fillRect(sunSide > 0 ? 0 : pw - edge, 0, edge, ph);
+      // a lighter parapet along the roof
+      ctx.fillStyle = css(mix(L.fog, L.horizon, 0.4), 0.35 * near);
+      ctx.fillRect(0, 0, pw, Math.max(1, ch * 0.35));
+      // offices with their lights on: a few by day, many more at night
+      const lightA = 0.2 * near * (1 - night) + 0.6 * night * (1 - haze * 0.6);
+      if (it.lit.length && lightA > 0.01) {
+        const cols = Math.max(1, Math.floor(pw / cw));
+        const rows = Math.max(1, Math.floor(ph / ch) - 1);
+        ctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < it.lit.length; k += 2) {
+          // now and then a window goes dark or comes on
+          if (((it.lit[k] * 7 + it.lit[k + 1] * 13 + Math.floor(now * 0.25 + it.x * 50)) % 17) === 0) continue;
+          const c = it.lit[k] % cols;
+          const r = (it.lit[k + 1] + (it.lit[k] >> 2)) % rows;
+          const wx = c * cw + cw * 0.12;
+          const wy = (r + 1) * ch + ch * 0.12;
+          light(wx, wy, cw * 0.66, ch * 0.5, L.warm, lightA, li === 3 && night > 0.3 ? s * 0.012 : 0);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      }
+      ctx.restore();
+    });
+    // what stands on the roof
+    const top = setback ? parts[1] : parts[0];
+    ctx.fillStyle = css(mix(L.ink, L.fog, haze * 0.9));
+    if (li >= 2) {
+      ctx.fillRect(top[0] + top[2] * 0.15, top[1] - ch * 0.9, top[2] * 0.22, ch * 0.9);
+      ctx.fillRect(top[0] + top[2] * 0.55, top[1] - ch * 0.6, top[2] * 0.3, ch * 0.6);
+    }
+    if (it.spire || (li >= 2 && pick > 0.85)) {
+      const sh = h * (it.spire ? 0.18 : 0.1);
+      ctx.fillRect(x - Math.max(1, w * 0.03), top[1] - sh, Math.max(2, w * 0.06), sh);
+      if (night > 0.2) {
+        ctx.globalCompositeOperation = "lighter";
+        const blink = Math.sin(now * 2 + it.x * 30) > 0 ? 1 : 0.2;
+        light(x - 1, top[1] - sh - 2, 2, 2, [255, 80, 60], 0.9 * night * blink, s * 0.02);
+        ctx.globalCompositeOperation = "source-over";
+      }
+    }
+  };
+
+  // Trees: a tapered trunk with branches, and a crown made of many leaf
+  // clusters, drawn in three tones (the crown, its shaded underside and the
+  // sunlit side), in a few shapes: wide rain trees, round trees, tall narrow
+  // ones and the odd palm by the shore. Each sways a little in the breeze.
+  const treeShape = (it, li) => {
+    const cacheKey = lite ? "shapeLite" : "shape";
+    if (it[cacheKey]) return it[cacheKey];
+    const seed = Math.abs(Math.sin(it.x * 127.1)) * 43758.5453;
+    const rnd = random(Math.floor(seed) % 100000);
+    const pick = rnd();
+    const kind = it.palm ? "palm" : pick < 0.45 ? "rain" : pick < 0.85 ? "round" : "tall";
+    const crown =
+      kind === "rain" ? { cx: 0, cy: -1.02, rx: 0.95, ry: 0.34 } : kind === "tall" ? { cx: 0, cy: -1.35, rx: 0.3, ry: 0.78 } : { cx: 0, cy: -1.15, rx: 0.55, ry: 0.52 };
+    const count = Math.round((li >= 3 ? 70 : 34) * (lite ? 0.5 : 1));
+    const clusters = [];
+    for (let i = 0; i < count; i += 1) {
+      const a = rnd() * Math.PI * 2;
+      const d = Math.sqrt(rnd());
+      const cx = crown.cx + Math.cos(a) * d * crown.rx * 0.9;
+      // crowns are fuller on top and flatter underneath
+      let cy = crown.cy + Math.sin(a) * d * crown.ry * 0.9;
+      if (cy > crown.cy) cy = crown.cy + (cy - crown.cy) * 0.55;
+      const rad = 0.06 + rnd() * 0.08 + (1 - d) * 0.06;
+      clusters.push([cx, cy, rad, d]);
+    }
+    const fronds = [];
+    for (let f = 0; f < 9; f += 1) fronds.push(-Math.PI + 0.25 + (f / 8) * (Math.PI - 0.5) + (rnd() - 0.5) * 0.15);
+    const shape = { kind, crown, clusters, fronds, lean: (rnd() - 0.5) * 0.08 };
+    it[cacheKey] = shape;
+    return shape;
+  };
+
+  const drawTree = (it, x, base, L, li) => {
+    const s = H();
+    const r = it.s * s;
+    const shape = treeShape(it, li);
+    const haze = LAYERS[li].haze;
+    const near = 1 - haze;
+    const day = 1 - L.night;
+    const body = mix(L.ink, L.fog, haze);
+    const shadeCol = css(mix(body, [0, 0, 0], 0.16 * near));
+    const rimCol = css(mix(body, mix(L.sunColor, L.horizon, 0.5), 0.16 * near * day));
+    const sunSide = L.sun[0] * width > x ? 1 : -1;
+    const sway = Math.sin(now * 0.9 + it.x * 17) * 0.022 + Math.sin(now * 2.1 + it.x * 5) * 0.007;
+    ctx.save();
+    ctx.translate(x, base);
+    ctx.transform(1, 0, sway, 1, 0, 0); // the top moves more than the base
+    ctx.scale(r, r);
+    ctx.fillStyle = css(body);
+    ctx.strokeStyle = css(body);
+    const { kind, crown, clusters } = shape;
+    if (kind === "palm") {
+      // a slender curved trunk, and fronds that arch out and droop at the tips
+      const tx = 0.2;
+      const ty = -1.55;
+      ctx.beginPath();
+      ctx.moveTo(-0.035, 0);
+      ctx.quadraticCurveTo(0.1 + shape.lean, -0.8, tx - 0.015, ty);
+      ctx.lineTo(tx + 0.015, ty);
+      ctx.quadraticCurveTo(0.14 + shape.lean, -0.8, 0.035, 0);
+      ctx.fill();
+      ctx.lineCap = "round";
+      shape.fronds.forEach((ang, f) => {
+        const a = ang + Math.sin(now * 1.3 + f + it.x * 3) * 0.035;
+        const len = 0.62 + (f % 3) * 0.06;
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const ex = tx + dx * len;
+        const ey = ty + dy * len * 0.35 + len * 0.45 * Math.abs(dx);
+        ctx.lineWidth = 0.055;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo(tx + dx * len * 0.55, ty + dy * len * 0.6, ex, ey);
+        ctx.stroke();
+        // the leaflets, a feathery fringe hanging off each frond
+        ctx.lineWidth = 0.012;
+        ctx.beginPath();
+        for (let k = 2; k < 9; k += 1) {
+          const t = k / 9;
+          const px = tx + (tx + dx * len * 0.55 - tx) * 2 * t * (1 - t) + (ex - tx) * t * t;
+          const py = ty + (dy * len * 0.6) * 2 * t * (1 - t) + (ey - ty) * t * t;
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + dx * 0.03, py + 0.1 * (1 - t * 0.5));
+        }
+        ctx.stroke();
+      });
+      ctx.restore();
+      return;
+    }
+    // trunk, tapering, with branches into the crown
+    const top = crown.cy + crown.ry * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(-0.065, 0);
+    ctx.quadraticCurveTo(-0.05, top * 0.5, -0.03 + shape.lean, top);
+    ctx.lineTo(0.03 + shape.lean, top);
+    ctx.quadraticCurveTo(0.05, top * 0.5, 0.065, 0);
+    ctx.fill();
+    ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    ctx.moveTo(shape.lean * 0.6, top * 0.72);
+    ctx.quadraticCurveTo(-crown.rx * 0.2, crown.cy + crown.ry * 0.3, -crown.rx * 0.6, crown.cy + crown.ry * 0.12);
+    ctx.moveTo(shape.lean * 0.6, top * 0.68);
+    ctx.quadraticCurveTo(crown.rx * 0.2, crown.cy + crown.ry * 0.3, crown.rx * 0.55, crown.cy + crown.ry * 0.05);
+    ctx.stroke();
+    // the crown, as one mass of leaf clusters with a ragged edge
+    ctx.beginPath();
+    clusters.forEach(([cx, cy, rad]) => {
+      ctx.moveTo(cx + rad, cy);
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    });
+    ctx.fill();
+    // a soft shade under it and on the side away from the sun
+    ctx.fillStyle = shadeCol;
+    ctx.beginPath();
+    clusters.forEach(([cx, cy, rad]) => {
+      const away = cx * sunSide < 0;
+      if (cy < crown.cy + crown.ry * 0.05 && !away) return;
+      ctx.moveTo(cx + rad * 0.8, cy + rad * 0.2);
+      ctx.arc(cx, cy + rad * 0.2, rad * 0.8, 0, Math.PI * 2);
+    });
+    ctx.fill();
+    // light catching the outer leaves on the sun's side
+    if (day > 0.05) {
+      ctx.fillStyle = rimCol;
+      ctx.beginPath();
+      clusters.forEach(([cx, cy, rad, d]) => {
+        if (d < 0.55 || cx * sunSide < -crown.rx * 0.1 || cy > crown.cy + crown.ry * 0.2) return;
+        const ox = sunSide * rad * 0.3;
+        ctx.moveTo(cx + ox + rad * 0.5, cy - rad * 0.3);
+        ctx.arc(cx + ox, cy - rad * 0.3, rad * 0.5, 0, Math.PI * 2);
+      });
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  // Ships: a hull with a raked bow and a red band at the waterline, the
+  // bridge and funnel aft, and (on container ships) coloured boxes on deck.
+  const drawShip = (it, x, base, L, li) => {
+    const s = H();
+    const w = it.w * s;
+    const h = it.h * s;
+    const haze = LAYERS[li].haze;
+    const near = 1 - haze;
+    const night = L.night;
+    const body = mix(L.ink, L.fog, haze);
+    const face = Math.sin(it.x * 31.7) > 0 ? 1 : -1; // which way the bow points
+    const X = (u) => x + u * w * face;
+    ctx.fillStyle = css(body);
+    // hull, with a little sheer toward the bow
+    ctx.beginPath();
+    ctx.moveTo(X(-0.5), base - h);
+    ctx.quadraticCurveTo(X(0.1), base - h * 1.02, X(0.5), base - h * 1.25);
+    ctx.quadraticCurveTo(X(0.46), base - h * 0.4, X(0.38), base);
+    ctx.lineTo(X(-0.47), base);
+    ctx.quadraticCurveTo(X(-0.51), base - h * 0.5, X(-0.5), base - h);
+    ctx.fill();
+    // a red band at the waterline and a lit edge along the deck
+    ctx.fillStyle = css(mix(body, [150, 46, 36], 0.4 * near));
+    ctx.fillRect(Math.min(X(-0.47), X(0.38)), base - h * 0.2, Math.abs(X(0.38) - X(-0.47)), h * 0.2);
+    ctx.fillStyle = css(mix(L.fog, L.sunColor, 0.4), 0.25 * near * (1 - night));
+    ctx.fillRect(Math.min(X(-0.5), X(0.45)), base - h * 1.05, Math.abs(X(0.45) - X(-0.5)), Math.max(1, h * 0.08));
+    // bridge and accommodation aft, and the funnel behind
+    ctx.fillStyle = css(mix(body, mix(L.fog, [235, 235, 230], 0.5), 0.35 * near));
+    const bx0 = X(-0.44);
+    const bx1 = X(-0.3);
+    ctx.fillRect(Math.min(bx0, bx1), base - h * 3.1, Math.abs(bx1 - bx0), h * 2.1);
+    ctx.fillRect(Math.min(X(-0.46), X(-0.27)), base - h * 3.3, Math.abs(X(-0.27) - X(-0.46)), h * 0.35);
+    ctx.fillStyle = css(body);
+    ctx.fillRect(Math.min(X(-0.5), X(-0.46)), base - h * 3.0, Math.abs(X(-0.46) - X(-0.5)), h * 2.0);
+    ctx.fillStyle = css(mix(body, [176, 52, 40], 0.45 * near));
+    ctx.fillRect(Math.min(X(-0.5), X(-0.46)), base - h * 2.85, Math.abs(X(-0.46) - X(-0.5)), h * 0.25);
+    // containers stacked on deck, bay by bay
+    const bays = it.big ? 11 : 6;
+    const bayW = 0.68 / bays;
+    for (let k = 0; k < bays; k += 1) {
+      const tiers = 1 + ((k * 7 + Math.floor(it.x * 13)) % 3);
+      for (let t = 0; t < tiers; t += 1) {
+        const c = BOX_COLORS[(k * 5 + t * 3 + Math.floor(it.x * 7)) % BOX_COLORS.length];
+        ctx.fillStyle = css(mix(body, c, (0.22 + 0.3 * (1 - night)) * near));
+        const u0 = -0.25 + k * bayW;
+        const xa = X(u0);
+        const xb = X(u0 + bayW * 0.92);
+        ctx.fillRect(Math.min(xa, xb), base - h * (1.05 + (t + 1) * 0.42), Math.abs(xb - xa), h * 0.4);
+      }
+    }
+    if (night > 0.2) {
+      ctx.globalCompositeOperation = "lighter";
+      light(X(-0.37), base - h * 2.9, 2, 2, L.warm, 0.8 * night, it.big ? s * 0.03 : s * 0.015);
+      for (let k = 0; k < 4; k += 1) light(X(-0.42 + k * 0.03), base - h * 2.3, 2, 1.5, L.warm, 0.6 * night, 0);
+      light(X(0.48), base - h * 1.4, 1.5, 1.5, [120, 255, 140], 0.7 * night, s * 0.012);
+      ctx.globalCompositeOperation = "source-over";
+    }
+  };
+
+  // Low campus buildings: stone with punched windows, a sunlit side, a
+  // parapet, domes shaded round, and windows lit after dark.
+  const drawBuilding = (it, x, base, L, li) => {
+    const s = H();
+    const w = it.w * s;
+    const h = it.h * s;
+    const haze = LAYERS[li].haze;
+    const near = 1 - haze;
+    const night = L.night;
+    const body = mix(L.ink, L.fog, haze);
+    const pat = facadePattern(li, 2, L);
+    const [cw, ch] = cellSize(li, 2);
+    ctx.save();
+    ctx.translate(x - w / 2, base - h);
+    ctx.fillStyle = pat || css(body);
+    ctx.fillRect(0, 0, w, h);
+    const sunSide = L.sun[0] * width > x ? 1 : -1;
+    const edge = Math.max(1, w * 0.06);
+    ctx.fillStyle = css(L.sunColor, 0.16 * near * (1 - night));
+    ctx.fillRect(sunSide > 0 ? w - edge : 0, 0, edge, h);
+    ctx.fillStyle = css(mix(L.fog, L.horizon, 0.4), 0.3 * near);
+    ctx.fillRect(-w * 0.02, -2, w * 1.04, 3);
+    if (it.lit.length && night > 0.05) {
+      const cols = Math.max(1, Math.floor(w / cw));
+      const rows = Math.max(1, Math.floor(h / ch));
+      ctx.globalCompositeOperation = "lighter";
+      for (let k = 0; k < it.lit.length; k += 2) {
+        const c = (it.lit[k] * 3 + it.lit[k + 1]) % cols;
+        const r = it.lit[k + 1] % rows;
+        light(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, 0.6 * night * (1 - haze * 0.5), 0);
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.restore();
+    if (it.dome) {
+      const dx = x + w * 0.25;
+      const dr = h * 0.45;
+      ctx.fillStyle = css(body);
+      ctx.beginPath();
+      ctx.arc(dx, base - h, dr, Math.PI, 0);
+      ctx.fill();
+      const g = ctx.createRadialGradient(dx + sunSide * dr * 0.4, base - h - dr * 0.6, 0, dx, base - h, dr);
+      g.addColorStop(0, css(mix(L.sunColor, L.horizon, 0.5), 0.3 * near * (1 - night * 0.7)));
+      g.addColorStop(1, css(L.ink, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(dx, base - h, dr, Math.PI, 0);
+      ctx.fill();
+    }
+  };
+
+  // Rock and headland surfaces: lit along the top, darker toward the water.
+  const shadeMass = (top, bottom, L, li, a) => {
+    const near = 1 - LAYERS[li].haze;
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, css(mix(L.horizon, L.sunColor, 0.3), a * near * (1 - L.night * 0.6)));
+    g.addColorStop(0.5, css(L.ink, 0));
+    g.addColorStop(1, css([0, 0, 0], 0.18 * near));
+    ctx.fillStyle = g;
+    ctx.fill();
+  };
+
   const drawItem = (it, xAt, baseAt, col, L, li) => {
     let x = xAt;
     let base = baseAt;
@@ -284,25 +676,7 @@ export function createJourney(canvas, options = {}) {
     ctx.fillStyle = col;
     switch (it.type) {
       case "tower": {
-        const w = it.w * s;
-        const h = it.h * s;
-        ctx.fillRect(x - w / 2, base - h, w, h);
-        if (it.spire) ctx.fillRect(x - w * 0.06, base - h - h * 0.18, w * 0.12, h * 0.18);
-        if (it.lit.length && nightA > 0.05) {
-          const cols = 5 + (li === 3 ? 2 : 0);
-          const rows = li === 3 ? 24 : 14;
-          const cw = (w * 0.8) / cols;
-          const rh = (h * 0.85) / rows;
-          ctx.globalCompositeOperation = "lighter";
-          for (let k = 0; k < it.lit.length; k += 2) {
-            // now and then a window goes dark or comes on
-            if (((it.lit[k] * 7 + it.lit[k + 1] * 13 + Math.floor(now * 0.25 + it.x * 50)) % 17) === 0) continue;
-            const wx = x - w * 0.4 + it.lit[k] * cw + cw * 0.25;
-            const wy = base - h + h * 0.08 + it.lit[k + 1] * rh + rh * 0.25;
-            light(wx, wy, cw * 0.5, rh * 0.45, L.warm, 0.55 * nightA * (1 - LAYERS[li].haze * 0.6), 0);
-          }
-          ctx.globalCompositeOperation = "source-over";
-        }
+        drawTower(it, x, base, L, li);
         break;
       }
       case "crane": {
@@ -357,29 +731,10 @@ export function createJourney(canvas, options = {}) {
         break;
       }
       case "ship": {
-        const w = it.w * s;
-        const h = it.h * s;
         // ships move slowly along the water and rock a little
         x += Math.sin(now * 0.04 + it.x * 9) * s * 0.06 * (it.big ? 0.4 : 1);
-        base += Math.sin(now * 0.9 + it.x * 5) * h * 0.04;
-        ctx.beginPath();
-        ctx.moveTo(x - w / 2, base - h);
-        ctx.lineTo(x + w / 2, base - h);
-        ctx.lineTo(x + w * 0.44, base);
-        ctx.lineTo(x - w * 0.47, base);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillRect(x + w * 0.22, base - h * 2.6, w * 0.14, h * 1.6);
-        if (it.big) {
-          // a deck of containers
-          for (let k = 0; k < 9; k += 1) ctx.fillRect(x - w * 0.42 + k * w * 0.068, base - h * (1.6 + ((k * 7) % 3) * 0.25), w * 0.062, h * (0.6 + ((k * 7) % 3) * 0.25));
-        }
-        if (nightA > 0.2) {
-          ctx.globalCompositeOperation = "lighter";
-          light(x + w * 0.28, base - h * 2.3, 2, 2, L.warm, 0.8 * nightA, it.big ? s * 0.03 : s * 0.015);
-          if (it.big) for (let k = 0; k < 5; k += 1) light(x + w * 0.24 + k * w * 0.02, base - h * 1.6, 2, 1.5, L.warm, 0.6 * nightA, 0);
-          ctx.globalCompositeOperation = "source-over";
-        }
+        base += Math.sin(now * 0.9 + it.x * 5) * it.h * s * 0.04;
+        drawShip(it, x, base, L, li);
         break;
       }
       case "rtg": {
@@ -442,33 +797,11 @@ export function createJourney(canvas, options = {}) {
         break;
       }
       case "building": {
-        const w = it.w * s;
-        const h = it.h * s;
-        ctx.fillRect(x - w / 2, base - h, w, h);
-        ctx.fillRect(x - w * 0.52, base - h - 2, w * 1.04, 3);
-        if (it.dome) {
-          ctx.beginPath();
-          ctx.arc(x + w * 0.25, base - h, h * 0.45, Math.PI, 0);
-          ctx.fill();
-        }
-        if (nightA > 0.1) {
-          ctx.globalCompositeOperation = "lighter";
-          const cw = (w * 0.9) / 10;
-          for (let k = 0; k < it.lit.length; k += 2) {
-            light(x - w * 0.45 + it.lit[k] * cw + 1, base - h + h * 0.2 + it.lit[k + 1] * h * 0.25, cw - 2, h * 0.12, L.warm, 0.5 * nightA * (1 - LAYERS[li].haze * 0.5), 0);
-          }
-          ctx.globalCompositeOperation = "source-over";
-        }
+        drawBuilding(it, x, base, L, li);
         break;
       }
       case "tree": {
-        const r = it.s * s;
-        ctx.fillRect(x - r * 0.06, base - r * 0.9, r * 0.12, r * 0.9);
-        ctx.beginPath();
-        ctx.ellipse(x, base - r * 1.2, r * 0.55, r * 0.6, 0, 0, Math.PI * 2);
-        ctx.ellipse(x - r * 0.35, base - r * 0.85, r * 0.4, r * 0.35, 0, 0, Math.PI * 2);
-        ctx.ellipse(x + r * 0.38, base - r * 0.9, r * 0.42, r * 0.38, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawTree(it, x, base, L, li);
         break;
       }
       case "headland": {
@@ -479,6 +812,7 @@ export function createJourney(canvas, options = {}) {
         ctx.bezierCurveTo(x - w * 0.3, base - h * 0.2, x - w * 0.1, base - h, x + w * 0.1, base - h);
         ctx.bezierCurveTo(x + w * 0.3, base - h, x + w * 0.35, base - h * 0.4, x + w / 2, base);
         ctx.fill();
+        shadeMass(base - h, base, L, li, 0.25);
         break;
       }
       case "lighthouse": {
@@ -499,6 +833,21 @@ export function createJourney(canvas, options = {}) {
         ctx.fill();
         ctx.fillRect(x - h * 0.08, top - h * 0.66, h * 0.16, h * 0.03);
         ctx.fillRect(x - h * 0.05, top - h * 0.74, h * 0.1, h * 0.08);
+        // pale bands on the tower, and the keeper's cottage with a lit window
+        ctx.fillStyle = css(mix(L.ink, mix(L.fog, [230, 230, 225], 0.5), 0.3));
+        [0.15, 0.38].forEach((k) => ctx.fillRect(x - h * 0.08 + k * h * 0.02, top - h * (k + 0.1), h * 0.16 - k * h * 0.04, h * 0.08));
+        ctx.fillStyle = col;
+        ctx.fillRect(x + h * 0.14, top - h * 0.12, h * 0.28, h * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(x + h * 0.12, top - h * 0.12);
+        ctx.lineTo(x + h * 0.28, top - h * 0.2);
+        ctx.lineTo(x + h * 0.44, top - h * 0.12);
+        ctx.fill();
+        if (nightA > 0.2) {
+          ctx.globalCompositeOperation = "lighter";
+          light(x + h * 0.22, top - h * 0.09, h * 0.05, h * 0.04, L.warm, 0.7 * nightA, s * 0.015);
+          ctx.globalCompositeOperation = "source-over";
+        }
         it.lamp = [x, top - h * 0.7];
         break;
       }
@@ -510,6 +859,7 @@ export function createJourney(canvas, options = {}) {
         ctx.quadraticCurveTo(x - w * 0.2, base - h * 1.2, x + w * 0.1, base - h);
         ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.6, x + w / 2, base);
         ctx.fill();
+        shadeMass(base - h * 1.1, base, L, li, 0.3);
         break;
       }
       case "lamp": {
@@ -541,7 +891,7 @@ export function createJourney(canvas, options = {}) {
   };
 
   // the far hills: one long ridge across the whole world
-  const drawRidge = (camX, col, base) => {
+  const drawRidge = (camX, col, base, L) => {
     const s = H();
     const p = LAYERS[0].p;
     ctx.fillStyle = col;
@@ -554,6 +904,14 @@ export function createJourney(canvas, options = {}) {
     ctx.lineTo(width, base);
     ctx.closePath();
     ctx.fill();
+    if (L) {
+      // light along the ridge line, and the slopes fading into haze below it
+      const g = ctx.createLinearGradient(0, base - s * 0.09, 0, base);
+      g.addColorStop(0, css(mix(L.horizon, L.sunColor, 0.4), 0.22 * (1 - L.night * 0.7)));
+      g.addColorStop(1, css(L.fog, 0.1));
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
   };
 
   // a soft band of haze lying over the land at a height
@@ -624,7 +982,7 @@ export function createJourney(canvas, options = {}) {
       const col = css(mix(L.ink, L.fog, layer.haze));
       const base = layer.base * s;
       if (li === 0) {
-        drawRidge(camX, col, base);
+        drawRidge(camX, col, base, L);
         haze(base, s * 0.08, L.fog, 0.5);
         // flat land from the horizon to the near shore, hazy with distance
         const land = ctx.createLinearGradient(0, horizonY, 0, LAYERS[3].base * s);
