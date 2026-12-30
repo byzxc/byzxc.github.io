@@ -15,10 +15,12 @@ import { buildMascotSheet } from "../lib/characters";
 // the middle of the screen, the journey is at that place
 const HOME = [
   ["top", 0.6],
-  ["about", 1.5],
-  ["chapters", 2.2],
-  ["skills", 2.7],
-  ["contact", 3.0],
+  ["about", 1.3],
+  ["work", 1.9],
+  ["experience", 2.4],
+  ["writing", 2.8],
+  ["skills", 3.1],
+  ["contact", 3.4],
 ];
 const TRAVEL_TIME = 1.6; // seconds to travel between pages
 const JUMP_TIME = 0.9;
@@ -40,8 +42,14 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
     if (!journey) return undefined;
 
     const still = prefersReducedMotion();
-    // phones draw fewer frames, and slower phones fewer still
-    const fps = phone ? (isLowEnd() ? 20 : 30) : 60;
+    // phones draw fewer frames, and slower phones fewer still. Computers draw
+    // smoothly while you scroll or travel, and at half the rate when idle.
+    const idleFps = phone ? (isLowEnd() ? 20 : 30) : 30;
+    const busyFps = phone ? idleFps : 60;
+    let busyUntil = 0;
+    const wake = () => {
+      busyUntil = window.performance.now() + 3000;
+    };
     let anchors = [];
     let cssW = 1;
     let cssH = 1;
@@ -145,6 +153,13 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
         last = now;
         return;
       }
+      // the writing pages cover the journey, so it rests there
+      const page = pageRef.current.page;
+      if (page === "notes" || page.startsWith("note:")) {
+        last = now;
+        return;
+      }
+      const fps = travel || now < busyUntil ? busyFps : idleFps;
       const gap = now - last;
       if (last && gap < 1000 / fps - 2) return;
       if (last) t += Math.min(gap, 100) / 1000;
@@ -172,6 +187,7 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
     if (ro) ro.observe(document.body);
     let later = 0;
     const onPage = () => {
+      wake();
       window.clearTimeout(later);
       later = window.setTimeout(measure, 700);
       if (still) onScrollStill();
@@ -179,6 +195,7 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
     window.addEventListener("resize", resize);
     window.addEventListener("pointerdown", onDown, { passive: true });
     window.addEventListener("journeypage", onPage);
+    window.addEventListener("scroll", wake, { passive: true });
     if (still) {
       t = 5;
       window.addEventListener("scroll", onScrollStill, { passive: true });
@@ -191,6 +208,7 @@ export default function JourneyBackdrop({ page = "home", stops = [] }) {
       window.clearTimeout(settle);
       window.clearTimeout(later);
       window.removeEventListener("journeypage", onPage);
+      window.removeEventListener("scroll", wake);
       if (ro) ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onDown);

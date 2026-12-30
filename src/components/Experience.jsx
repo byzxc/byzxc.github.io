@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
-import { prefersReducedMotion } from "../lib/motion";
+import React, { useState } from "react";
 import Section from "./Section";
 import { experience } from "../data/profile";
 
@@ -42,47 +41,11 @@ function Role({ role }) {
   );
 }
 
-// Fills the timeline line as the reader scrolls through the section.
-function useTimelineProgress() {
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    if (prefersReducedMotion()) {
-      el.style.setProperty("--progress", "1");
-      return undefined;
-    }
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const box = el.getBoundingClientRect();
-      const anchor = window.innerHeight * 0.6;
-      const p = Math.min(1, Math.max(0, (anchor - box.top) / Math.max(1, box.height)));
-      el.style.setProperty("--progress", p.toFixed(4));
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return ref;
-}
-
 export default function Experience({ company, kicker = "Experience", title = "Where I've worked" }) {
-  const timelineRef = useTimelineProgress();
   const jobs = company ? experience.filter((job) => job.company === company) : experience;
   return (
-    <Section id="experience" scene="network" kicker={kicker} title={title}>
-      <ol className="timeline" ref={timelineRef}>
+    <Section id="experience" kicker={kicker} title={title}>
+      <ol className="timeline">
         {jobs.map((job) => (
           <li className="timeline__item reveal" key={job.company}>
             <span className="timeline__dot" aria-hidden="true" />

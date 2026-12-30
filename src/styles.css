@@ -9,14 +9,15 @@
   --border-muted: #21262d;
   --text: #f0f6fc;
   --text-muted: #9198a1;
-  --text-faint: #6e7681;
+  --text-faint: #8b949e;
   --accent: #4493f8;
   --accent-strong: #79c0ff;
   --accent-soft: rgba(56, 139, 253, 0.15);
-  --accent-2: #ab7df8;
-  --success: #3fb950;
-  --success-emphasis: #238636;
-  --underline: #f78166;
+  /* one accent colour: blue, with a lighter blue for gradients and hover */
+  --accent-2: #79c0ff;
+  --success: #4493f8;
+  --success-emphasis: #1f6feb;
+  --underline: #4493f8;
   --radius: 6px;
   --radius-sm: 6px;
   --shadow: 0 8px 24px rgba(1, 4, 9, 0.75);
@@ -1653,7 +1654,7 @@ a:hover {
 }
 
 .btn--primary:hover {
-  background: #29903b;
+  background: #1f6feb;
 }
 
 .btn--ghost {
@@ -1680,7 +1681,7 @@ a:hover {
 
 .btn--venom:hover .venom__body,
 .btn--venom:hover .venom__blob {
-  background: #29903b;
+  background: #1f6feb;
 }
 
 .btn--primary.btn--venom {
@@ -2014,7 +2015,7 @@ a:hover {
 }
 
 .stop-head__when {
-  color: #7ee787;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -2070,7 +2071,7 @@ a:hover {
 }
 
 .chapter__when {
-  color: #7ee787;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -2175,19 +2176,19 @@ a.route__dot:hover::before {
 }
 
 .route__stop.is-here .route__dot::before {
-  background: #3fb950;
-  box-shadow: 0 0 0 4px rgba(63, 185, 80, 0.25), 0 0 16px rgba(63, 185, 80, 0.7);
+  background: #4493f8;
+  box-shadow: 0 0 0 4px rgba(68, 147, 248, 0.25), 0 0 16px rgba(68, 147, 248, 0.7);
   animation: route-pulse 2.4s ease-in-out infinite;
 }
 
 @keyframes route-pulse {
   50% {
-    box-shadow: 0 0 0 7px rgba(63, 185, 80, 0.12), 0 0 22px rgba(63, 185, 80, 0.9);
+    box-shadow: 0 0 0 7px rgba(68, 147, 248, 0.12), 0 0 22px rgba(68, 147, 248, 0.9);
   }
 }
 
 .route__here {
-  color: #7ee787;
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 400;
 }
@@ -2443,5 +2444,362 @@ a.route__dot:hover::before {
     background: rgba(1, 4, 9, 0.94);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+}
+
+/* Review fixes ------------------------------------------------------------ */
+
+/* tags are labels, not links: grey */
+.tag {
+  background: rgba(110, 118, 129, 0.16);
+  color: var(--text-muted);
+}
+
+.project__meta {
+  color: var(--text-muted);
+}
+
+/* the figures fade in at their real values */
+.stat__value {
+  animation: stat-in 0.8s ease both;
+}
+
+@keyframes stat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat__value {
+    animation: none;
+  }
+}
+
+/* body text on its own dark panel, so the scenery never runs behind it */
+.panel {
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(13, 17, 23, 0.9);
+}
+
+.panel > p + p {
+  margin-top: 12px;
+}
+
+/* the résumé link in the header */
+.nav__resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav__resume svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (min-width: 761px) {
+  .nav__resume {
+    margin-left: 6px;
+    padding: 4px 12px !important;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text) !important;
+  }
+
+  .nav__resume:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* selected work */
+.cases {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.case {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 22px;
+}
+
+.case__where {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.case__title {
+  margin-top: 6px;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.case__facts {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 16px;
+}
+
+.case__facts dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.case__facts dd {
+  margin: 2px 0 0;
+  color: #d1d9e0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.case__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.case__link,
+.career__more,
+.note-teaser__go,
+.section__more a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.case__link svg,
+.career__more svg,
+.note-teaser__go svg,
+.section__more a svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* the career on the home page */
+.career {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+
+.career__item {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.career__glimpse {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  border-right: 1px solid var(--border);
+}
+
+.career__body {
+  padding: 18px 22px 20px;
+  min-width: 0;
+}
+
+.career__company {
+  font-size: 1.2rem;
+}
+
+.career__role {
+  margin-top: 10px;
+}
+
+.career__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+
+.career__title {
+  font-weight: 600;
+}
+
+.career__period {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.career__degree {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.career .role__bullets {
+  margin-top: 6px;
+}
+
+.career__more {
+  margin-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .career__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .career__glimpse {
+    height: 120px;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* writing */
+.notes {
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.note,
+.note-teaser {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 20px 24px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.note:hover,
+.note-teaser:hover {
+  border-color: var(--accent);
+}
+
+.note__title,
+.note-teaser__title {
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.note-teaser__go {
+  margin-top: 10px;
+}
+
+.section__more {
+  margin-top: 14px;
+}
+
+.container--narrow {
+  width: min(780px, 100% - 32px);
+}
+
+.note-page {
+  padding-top: calc(var(--nav-h) + 32px);
+}
+
+.note-page__back a {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.note-page__head {
+  margin-top: 12px;
+  padding: 22px 26px;
+}
+
+.note-page__title {
+  margin-top: 8px;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.note-page .note__body {
+  margin-top: 14px;
+  padding: 24px 26px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.note__body pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* the writing pages get a calm, plain background in place of the journey */
+.backdrop--calm {
+  z-index: 0;
+  background: radial-gradient(ellipse at 70% 0%, rgba(56, 139, 253, 0.08), rgba(13, 17, 23, 0) 60%), var(--bg);
+}
+
+/* a still of the 3D yard, while it loads or where it can't run */
+.yard3d__still {
+  position: relative;
+  height: 100%;
+  margin: 0;
+}
+
+.yard3d__still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.yard3d__still figcaption {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(1, 4, 9, 0.75);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.page--writing > .section:first-child:not(.note-page) {
+  padding-top: calc(var(--nav-h) + 40px);
+}
+
+/* the plain version of a page, for browsers without JavaScript */
+.noscript {
+  position: relative;
+  z-index: 2;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.noscript h2 {
+  margin-top: 28px;
+}
+
+.noscript ul {
+  padding-left: 20px;
+}
+
+.stats {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 560px) {
+  .stats {
+    grid-template-columns: 1fr;
   }
 }

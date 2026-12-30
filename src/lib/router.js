@@ -10,15 +10,20 @@ export const PAGES = [
   { key: "toppan", path: "/toppan/", title: "Toppan Ecquaria · Darren Lin" },
   { key: "psa", path: "/psa/", title: "PSA Singapore · Darren Lin" },
   { key: "digipen", path: "/digipen/", title: "SIT-DigiPen · Darren Lin" },
-  { key: "notes", path: "/notes/", title: "Notes · Darren Lin" },
+  { key: "notes", path: "/notes/", title: "Writing · Darren Lin" },
 ];
 
+// A note has its own page at /notes/<slug>/; its page key is "note:<slug>".
+const NOTE = /^\/notes\/([a-z0-9-]+)\/$/;
+
 const byKey = Object.fromEntries(PAGES.map((p) => [p.key, p]));
-export const pagePath = (key) => (byKey[key] || byKey.home).path;
+export const pagePath = (key) => (key.startsWith("note:") ? `/notes/${key.slice(5)}/` : (byKey[key] || byKey.home).path);
 
 function fromPath(pathname) {
   let p = (pathname || "/").replace(/index\.html$/, "");
   if (!p.endsWith("/")) p += "/";
+  const note = p.match(NOTE);
+  if (note) return `note:${note[1]}`;
   const page = PAGES.find((x) => x.path === p);
   return page ? page.key : "home";
 }

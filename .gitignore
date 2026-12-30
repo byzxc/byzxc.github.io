@@ -24,3 +24,7 @@ yarn-error.log*
 
 # generated from content/notes
 /src/data/notes.json
+
+# editor settings
+/.idea
+/.vscode

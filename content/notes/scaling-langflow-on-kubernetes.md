@@ -92,4 +92,10 @@ Consistent hashing isn't a guarantee. When a pod is added or removed, some sessi
 - Pin the component bundles your flows use.
 - Route stateful MCP servers by session.
 
-Sources: Langflow's multi-worker deployment guide, the 1.10 release notes and the "Scaling Langflow" post on the Langflow blog; the MCP Streamable HTTP transport specification; and Istio's DestinationRule reference.
+Sources:
+
+- [Langflow's multi-worker deployment guide](https://docs.langflow.org/deployment-multi-worker)
+- [Langflow 1.10 release notes](https://docs.langflow.org/1.10.0/release-notes)
+- ["Scaling Langflow" on the Langflow blog](https://www.langflow.org/blog/scaling-langflow/)
+- [MCP Streamable HTTP transport specification](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http)
+- [Istio's DestinationRule reference](https://istio.io/latest/docs/reference/config/networking/destination-rule/)

@@ -43,3 +43,9 @@ export const PinIcon = () => (
     <circle cx="12" cy="9.5" r="2.5" />
   </svg>
 );
+
+export const DownloadIcon = () => (
+  <svg {...base}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+);

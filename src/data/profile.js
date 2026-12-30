@@ -12,6 +12,8 @@ export const profile = {
     linkedin: "https://www.linkedin.com/in/darrenlinby/",
     github: "https://github.com/byzxc",
   },
+  // a copy of the résumé with the phone number and personal email taken out
+  resume: "/Darren-Lin-Resume.pdf",
 };
 
 export const about = [
@@ -23,13 +25,49 @@ export const about = [
 export const highlights = [
   { value: "500K+", label: "container planning transactions a day on systems I supported" },
   { value: "60%", label: "less deployment time after moving Java EE apps to OpenShift" },
-  { value: "99%+", label: "uptime kept on globally used PSA systems" },
-  { value: "120+", label: "engineering hours saved a year through automation" },
+  { value: "24x7", label: "production support for PSA systems used across global terminals" },
+];
+
+// Selected work for the home page: the problem, what I did, what came of it.
+export const caseStudies = [
+  {
+    title: "An enterprise agentic AI platform on Kubernetes",
+    where: "Toppan Ecquaria",
+    period: "2025 to now",
+    problem:
+      "Open-source visual AI tooling had to become a platform many teams could rely on, with stateful agents and files that survive restarts.",
+    did: "Designed the Kubernetes setup with persistent storage for stateful agents and file-based workflows, and integrated LangChain components and external AI services into the low-code platform.",
+    result: "A production-ready enterprise platform where users build and orchestrate AI workflows by dragging components onto a canvas.",
+    stack: ["Kubernetes", "LangChain", "AI agents", "Persistent storage"],
+    page: "/toppan/",
+    note: "scaling-langflow-on-kubernetes",
+  },
+  {
+    title: "Moving legacy Java EE onto OpenShift",
+    where: "PSA Singapore",
+    period: "2023 to 2025",
+    problem: "Legacy Java EE applications behind PSA's yard planning systems were slow to deploy and hard to scale.",
+    did: "Led the migration of several applications to OpenShift, and standardised CI/CD on Azure DevOps and JFrog Artifactory.",
+    result: "Deployment time down by 60%, and fewer production incidents.",
+    stack: ["Java EE", "OpenShift", "Azure DevOps", "JFrog Artifactory"],
+    page: "/psa/",
+  },
+  {
+    title: "Reinforcement learning for container moves",
+    where: "PSA Singapore",
+    period: "2022",
+    problem: "Every extra container shuffle in the yard costs crane time.",
+    did: "Trained PPO policies with Ray RLlib for container shuffling, and benchmarked them against the existing greedy optimisation model.",
+    result: "Fewer yard relocation steps than the greedy model in the benchmark.",
+    stack: ["Python", "Ray RLlib", "PPO"],
+    page: "/psa/",
+  },
 ];
 
 export const experience = [
   {
     company: "Toppan Ecquaria",
+    page: "/toppan/",
     roles: [
       {
         title: "Senior Software Engineer",
@@ -39,7 +77,7 @@ export const experience = [
           "Integrated LangChain-based components and external AI services into an enterprise low-code platform.",
           "Designed Kubernetes infrastructure with persistent storage for stateful AI agents and file-based workflows.",
           "Evolved open-source AI tooling into a production-ready enterprise platform.",
-          "Primary technical contact for MAS stakeholders and platform users.",
+          "Primary technical contact for platform users and stakeholders at the Monetary Authority of Singapore (MAS).",
         ],
         tags: ["LangChain", "Kubernetes", "AI agents", "Low-code"],
       },
@@ -47,6 +85,7 @@ export const experience = [
   },
   {
     company: "PSA Singapore",
+    page: "/psa/",
     roles: [
       {
         title: "System Analyst",
@@ -93,8 +132,9 @@ export const skills = [
   { group: "Observability & Tools", items: ["Splunk", "Git", "IntelliJ IDEA", "UiPath", "Jira", "ServiceNow"] },
 ];
 
-// Screenshots are served by the DigiPen Game Gallery.
-const gallery = "https://games.digipen.edu/system/photos";
+// Screenshots from the DigiPen Game Gallery, kept in public/games/ so they
+// don't depend on that site.
+const gallery = "/games";
 
 export const projects = [
   {
@@ -115,10 +155,10 @@ export const projects = [
     tags: ["C++", "Win32", "RapidJSON", "RTTR", "FMOD", "HacknPlan"],
     link: "https://games.digipen.edu/games/traveller",
     images: [
-      `${gallery}/12424/original/Traveller_Game2.png`,
-      `${gallery}/12427/original/Traveller_Game4.png`,
-      `${gallery}/12430/original/Traveller_Game9.png`,
-      `${gallery}/12433/original/Traveller_Game10.png`,
+      `${gallery}/12424.jpg`,
+      `${gallery}/12427.jpg`,
+      `${gallery}/12430.jpg`,
+      `${gallery}/12433.jpg`,
     ],
   },
   {
@@ -139,9 +179,9 @@ export const projects = [
     tags: ["C++", "Win32", "RapidJSON", "FMOD"],
     link: "https://games.digipen.edu/games/isolated",
     images: [
-      `${gallery}/11702/original/Screenshot1.png`,
-      `${gallery}/11705/original/Screenshot2.png`,
-      `${gallery}/11708/original/Screenshot3.png`,
+      `${gallery}/11702.jpg`,
+      `${gallery}/11705.jpg`,
+      `${gallery}/11708.jpg`,
     ],
   },
 ];

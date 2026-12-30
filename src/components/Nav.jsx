@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "../lib/router";
+import { profile } from "../data/profile";
+import { DownloadIcon } from "./Icons";
 
 export default function Nav({ items, page, active }) {
   const [open, setOpen] = useState(false);
@@ -14,9 +16,12 @@ export default function Nav({ items, page, active }) {
 
   useEffect(() => setOpen(false), [page]);
 
+  // One mark at a time: on the home page the section you're reading, and on
+  // any other page that page.
   const isActive = (item) => {
-    if (item.section) return active === item.section && (!item.page || item.page === page);
-    return item.page === page;
+    if (page === "home") return Boolean(item.section) && active === item.section;
+    if (item.pages) return item.pages.some((p) => page === p || page.startsWith(`${p}:`));
+    return false;
   };
 
   return (
@@ -46,12 +51,16 @@ export default function Nav({ items, page, active }) {
               key={item.to}
               to={item.to}
               className={isActive(item) ? "is-active" : undefined}
-              aria-current={isActive(item) ? (item.section ? "true" : "page") : undefined}
+              aria-current={isActive(item) ? (page === "home" ? "true" : "page") : undefined}
               onClick={() => setOpen(false)}
             >
               {item.label}
             </Link>
           ))}
+          <a className="nav__resume" href={profile.resume} download onClick={() => setOpen(false)}>
+            <DownloadIcon />
+            Résumé
+          </a>
         </nav>
       </div>
     </header>
