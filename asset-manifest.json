@@ -1,0 +1,20 @@
+{
+  "files": {
+    "main.css": "/static/css/main.beb2d52f.css",
+    "main.js": "/static/js/main.98f89778.js",
+    "static/js/787.1ed0c42c.chunk.js": "/static/js/787.1ed0c42c.chunk.js",
+    "static/media/concrete-normal.jpg": "/static/media/concrete-normal.af88ad22c0ed262ade55.jpg",
+    "static/media/concrete-detail.jpg": "/static/media/concrete-detail.5f895f794e4e416a7ca5.jpg",
+    "static/media/steel-normal.jpg": "/static/media/steel-normal.f85565f04dac36fc27eb.jpg",
+    "static/media/paint-detail.jpg": "/static/media/paint-detail.4b2cb7bc4fd940150a42.jpg",
+    "static/media/steel-detail.jpg": "/static/media/steel-detail.fa4bb8348b7d8d11b99a.jpg",
+    "index.html": "/index.html",
+    "main.beb2d52f.css.map": "/static/css/main.beb2d52f.css.map",
+    "main.98f89778.js.map": "/static/js/main.98f89778.js.map",
+    "787.1ed0c42c.chunk.js.map": "/static/js/787.1ed0c42c.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.beb2d52f.css",
+    "static/js/main.98f89778.js"
+  ]
+}
