@@ -214,7 +214,8 @@ function buildCables() {
 function buildTruck(color) {
   const m = mesh();
   m.box(L / 2 + 0.3, 0.5, -1.2, 3, 2.6, 2.4, [214, 214, 210]); // cab
-  m.box(L / 2 + 0.5, 2.2, -1.1, 2.6, 0.9, 2.2, [40, 46, 56]); // windows
+  // windows: a band just outside the cab's walls and below its roof, so the two never share a surface
+  m.box(L / 2 + 0.25, 2.1, -1.25, 3.1, 0.75, 2.5, [40, 46, 56]);
   m.box(-L / 2, 0.5, -1.15, L + 0.4, 0.5, 2.3, [50, 50, 54]); // chassis
   m.box(-L / 2, 0, -1.2, L + 3.6, 0.6, 2.4, [24, 24, 26]); // wheels
   m.box(-L / 2, 1.0, -W / 2, L, H - 0.04, W, color, CONTAINER);
@@ -567,7 +568,7 @@ export function createYard(gl, options = {}) {
     gl.viewport(0, 0, width, height);
     gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const target = [0, 2, 7];
+    const target = view.target || [0, 2, 7];
     const dist = view.distance || 138;
     const eye = [
       target[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist,
