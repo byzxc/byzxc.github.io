@@ -1,6 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createYard } from "../lib/yard3d";
 import { prefersReducedMotion, isPhone, isLowEnd } from "../lib/motion";
+import steelDetail from "../assets/yard/steel-detail.jpg";
+import steelNormal from "../assets/yard/steel-normal.jpg";
+import concreteDetail from "../assets/yard/concrete-detail.jpg";
+import concreteNormal from "../assets/yard/concrete-normal.jpg";
+import paintDetail from "../assets/yard/paint-detail.jpg";
+import skyReflect from "../assets/yard/sky-reflect.png";
+
+// the surface pictures, loaded with the yard and added as each arrives
+const PICTURES = [
+  ["steelD", steelDetail],
+  ["steelN", steelNormal],
+  ["groundD", concreteDetail],
+  ["groundN", concreteNormal],
+  ["paintD", paintDetail],
+  ["sky", skyReflect],
+];
 
 // The 3D container yard on the PSA page. It turns slowly by itself; drag
 // sideways to turn it yourself. It only draws while it's on screen.
@@ -16,7 +32,7 @@ export default function Yard3D() {
     let yard = null;
     try {
       gl = canvas.getContext("webgl", { antialias: true, alpha: false, powerPreference: "low-power" });
-      yard = gl && createYard(gl, { shadowSize: phone ? 1024 : 2048 });
+      yard = gl && createYard(gl, { shadowSize: phone ? 1024 : 2048, lite: phone });
     } catch (err) {
       // shown in the browser's developer console, to help track down a device that can't draw it
       window.console.warn("3D yard could not start:", err && err.message ? err.message : err);
@@ -104,6 +120,17 @@ export default function Yard3D() {
       setFailed(true);
     };
 
+    let gone = false;
+    PICTURES.forEach(([name, url]) => {
+      const img = new window.Image();
+      img.onload = () => {
+        if (gone) return;
+        yard.setImage(name, img);
+        if (still || !visible) yard.render(view);
+      };
+      img.src = url;
+    });
+
     size();
     const ro = "ResizeObserver" in window ? new window.ResizeObserver(size) : null;
     if (ro) ro.observe(canvas);
@@ -124,6 +151,7 @@ export default function Yard3D() {
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("webglcontextlost", onLost);
       document.removeEventListener("visibilitychange", onVisible);
+      gone = true;
       yard.dispose();
     };
   }, []);
