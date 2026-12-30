@@ -74,7 +74,22 @@ function mesh() {
     quad([x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z], [0, 1, 0], col, sx, sz, kind);
     quad([x, y, z], [X, y, z], [X, y, Z], [x, y, Z], [0, -1, 0], col, sx, sz, kind);
   };
-  return { v, box };
+  // any four-sided face; the hint is a direction roughly outward, so the face
+  // is wound to be seen from that side
+  const face = (a, b, c, d, col, kind, hint) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const len = Math.hypot(n[0], n[1], n[2]);
+    if (len < 1e-6) return;
+    n = [n[0] / len, n[1] / len, n[2] / len];
+    const fw = Math.hypot(u[0], u[1], u[2]);
+    const fh = Math.hypot(w[0], w[1], w[2]);
+    if (hint && n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0) {
+      quad(a, d, c, b, [-n[0], -n[1], -n[2]], col, fh, fw, kind);
+    } else quad(a, b, c, d, n, col, fw, fh, kind);
+  };
+  return { v, box, face };
 }
 
 function buildStatic() {
@@ -134,18 +149,124 @@ function buildStatic() {
   m.box(-0.8, 30.8, 22, 1.6, 9, 1.6, qc); // apex
   m.box(-2.2, 28.2, 40, 4.4, 1.8, 3.2, [60, 66, 74]); // trolley
 
-  // a ship at the berth with containers on deck
-  m.box(-44, -1.4, 35, 88, 6, 15, [44, 54, 70]);
-  m.box(-44, 4.6, 35, 88, 0.4, 15, [120, 46, 40]);
-  m.box(30, 4.6, 37, 10, 12, 11, [205, 205, 200]); // bridge
-  m.box(32, 16.6, 39, 6, 1.2, 7, [60, 66, 74]);
+  // a container ship at the berth
+  buildShip(m, pick);
+  return { data: new Float32Array(m.v), footprints };
+}
+
+// A container ship along the quay: a shaped hull (pointed, raked bow, rounded
+// stern, sheer rising to the bow, dark hull over red below the waterline), the
+// accommodation block and bridge aft with its funnel, hatch covers, lashing
+// bridges and containers stacked on deck, fewer rows where the bow narrows.
+const SHIP_Z = 42.5; // centre line
+const SHIP_X0 = -44; // stern
+const SHIP_X1 = 46; // bow
+const BEAM = 7.5; // half the beam
+const KEEL = -6;
+const deckAt = (x) => 5 + Math.max(0, (x - 18) / (SHIP_X1 - 18)) ** 2 * 2.6;
+// half the beam at a point along the ship, at a height
+function halfBeam(x, y) {
+  const deck = deckAt(x);
+  // lower down the bow ends further aft (the stem rakes forward), and the bottom turns in
+  const xr = x + Math.max(0, deck - y) * 0.55 * (x > 0 ? 1 : 0);
+  let hb = BEAM;
+  if (xr > 20) hb = BEAM * Math.max(0, 1 - ((xr - 20) / (SHIP_X1 - 20)) ** 1.7);
+  if (x < SHIP_X0 + 7) {
+    const k = (SHIP_X0 + 7 - x) / 7;
+    hb *= Math.sqrt(Math.max(0, 1 - k * k * 0.72));
+  }
+  const depth = Math.max(0, Math.min(1, (-1 - y) / (-1 - KEEL)));
+  return hb * (1 - 0.42 * depth * depth);
+}
+
+function buildShip(m, pick) {
+  const hullTop = [34, 44, 60];
+  const bootTop = [150, 44, 36];
+  const below = [118, 38, 32];
+  const deckCol = [96, 48, 40];
+  const levels = (x) => [deckAt(x), -0.4, -1.4, -3.6, KEEL];
+  const colors = [hullTop, bootTop, below, below];
+  const xs = [];
+  for (let x = SHIP_X0; x <= SHIP_X1 + 0.01; x += 2) xs.push(x);
+  const at = (x, y, side) => [x, y, SHIP_Z + side * halfBeam(x, y)];
+  for (let i = 0; i < xs.length - 1; i += 1) {
+    const xa = xs[i];
+    const xb = xs[i + 1];
+    const la = levels(xa);
+    const lb = levels(xb);
+    [1, -1].forEach((side) => {
+      for (let j = 0; j < la.length - 1; j += 1) {
+        const p0 = at(xa, la[j + 1], side);
+        const p1 = at(xb, lb[j + 1], side);
+        const p2 = at(xb, lb[j], side);
+        const p3 = at(xa, la[j], side);
+        m.face(p0, p1, p2, p3, colors[j], PLAIN, [0, 0, side]);
+      }
+    });
+    // the flat bottom and the deck
+    m.face(at(xa, KEEL, 1), at(xb, KEEL, 1), at(xb, KEEL, -1), at(xa, KEEL, -1), below, PLAIN, [0, -1, 0]);
+    m.face(at(xa, la[0], -1), at(xb, lb[0], -1), at(xb, lb[0], 1), at(xa, la[0], 1), deckCol, PLAIN, [0, 1, 0]);
+  }
+  // the stern's flat transom
+  const ls = levels(SHIP_X0);
+  for (let j = 0; j < ls.length - 1; j += 1) {
+    m.face(at(SHIP_X0, ls[j + 1], -1), at(SHIP_X0, ls[j + 1], 1), at(SHIP_X0, ls[j], 1), at(SHIP_X0, ls[j], -1), colors[j], PLAIN, [-1, 0, 0]);
+  }
+  // a low bulwark round the bow
+  for (let i = 0; i < xs.length - 1; i += 1) {
+    if (xs[i] < 24) continue;
+    [1, -1].forEach((side) => {
+      const a0 = at(xs[i], deckAt(xs[i]), side);
+      const b0 = at(xs[i + 1], deckAt(xs[i + 1]), side);
+      const a1 = [a0[0], a0[1] + 1.4, a0[2]];
+      const b1 = [b0[0], b0[1] + 1.4, b0[2]];
+      m.face(a0, b0, b1, a1, hullTop, PLAIN, [0, 0, side]);
+      m.face(b0, a0, a1, b1, hullTop, PLAIN, [0, 0, -side]);
+    });
+  }
+
+  // accommodation block and bridge, aft
+  const white = [216, 216, 210];
+  const glass = [30, 38, 50];
+  const ax0 = -40;
+  const ax1 = -31;
+  const aw = 5.6;
+  m.box(ax0, 5, SHIP_Z - aw, ax1 - ax0, 15.6, aw * 2, white);
+  for (let lvl = 0; lvl < 5; lvl += 1) {
+    const y = 6.6 + lvl * 2.9;
+    m.box(ax1, y, SHIP_Z - aw + 0.6, 0.08, 1.0, aw * 2 - 1.2, glass); // front windows
+    m.box(ax0 + 0.8, y, SHIP_Z + aw, ax1 - ax0 - 1.6, 1.0, 0.08, glass); // side windows
+    m.box(ax0 + 0.8, y, SHIP_Z - aw - 0.08, ax1 - ax0 - 1.6, 1.0, 0.08, glass);
+  }
+  m.box(ax0 + 1, 20.6, SHIP_Z - BEAM - 0.6, 7.5, 2.6, (BEAM + 0.6) * 2, white); // bridge with its wings
+  m.box(ax0 + 8.5, 21.4, SHIP_Z - BEAM - 0.4, 0.08, 1.1, (BEAM + 0.4) * 2, glass); // bridge windows
+  m.box(ax0 + 3.5, 23.2, SHIP_Z - 0.2, 0.4, 5, 0.4, [60, 64, 70]); // mast
+  m.box(ax0 + 2.5, 26.6, SHIP_Z - 1.6, 2.4, 0.25, 3.2, [60, 64, 70]); // radar
+  // funnel behind the bridge
+  m.box(-43.2, 5, SHIP_Z - 2.2, 3.4, 19, 4.4, [44, 48, 56]);
+  m.box(-43.3, 20.5, SHIP_Z - 2.3, 3.6, 1.6, 4.6, [176, 52, 40]);
+
+  // hatch covers, lashing bridges and containers, bay by bay
   for (let bay = 0; bay < 5; bay += 1) {
-    for (let row = 0; row < 5; row += 1) {
-      const tiers = 1 + Math.floor(r() * 4);
-      for (let t = 0; t < tiers; t += 1) m.box(-40 + bay * (L + 0.6), 5 + t * H, 36.4 + row * (W + 0.1), L, H - 0.04, W, pick(), CONTAINER);
+    const x0 = -28 + bay * (L + 1.0);
+    const x1 = x0 + L;
+    const deckY = deckAt(x1);
+    const room = Math.min(halfBeam(x0, deckY), halfBeam(x1, deckY)) * 2 - 0.8;
+    const rows = Math.max(1, Math.min(6, Math.floor(room / (W + 0.08))));
+    const width = rows * (W + 0.08);
+    const z0 = SHIP_Z - width / 2;
+    m.box(x0 - 0.2, deckY, z0 - 0.2, L + 0.4, 0.9, width + 0.4, [86, 92, 98]);
+    if (bay > 0) {
+      m.box(x0 - 0.75, deckY, z0 - 0.3, 0.3, 2.2 * H, width + 0.6, [120, 124, 128]);
+    }
+    const r = rng(100 + bay);
+    for (let row = 0; row < rows; row += 1) {
+      const tiers = 2 + Math.floor(r() * (bay === 4 ? 2 : 4));
+      for (let t = 0; t < tiers; t += 1) {
+        m.box(x0, deckY + 0.9 + t * H, z0 + row * (W + 0.08) + 0.04, L, H - 0.04, W, pick(), CONTAINER);
+      }
     }
   }
-  return { data: new Float32Array(m.v), footprints };
 }
 
 // the yard gantry crane, in its own frame: it rolls along x
@@ -372,9 +493,9 @@ void main() {
     rough = d.g;
     n = normalize(t * nm.x + b * nm.y + n * nm.z);
   } else if (kind < 0.5) {
-    vec3 d = texture2D(uPaintD, m / 2.0).rgb;
-    albedo *= 0.55 + 0.6 * d.r;
-    albedo = mix(albedo, rust, d.b * 0.7);
+    vec3 d = texture2D(uPaintD, m / 3.0).rgb;
+    albedo *= 0.7 + 0.4 * d.r;
+    albedo = mix(albedo, rust, d.b * 0.3);
     rough = d.g;
   }
   vec3 v = normalize(uEye - vWorld);
