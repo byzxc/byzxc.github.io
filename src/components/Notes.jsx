@@ -1,81 +1,85 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Section from "./Section";
 import notes from "../data/notes.json";
 import { renderMarkdown } from "../lib/markdown";
+import { Link } from "../lib/router";
+import { ArrowRightIcon } from "./Icons";
 
 export const hasNotes = notes.length > 0;
+export const noteBySlug = Object.fromEntries(notes.map((n) => [n.slug, n]));
 
-function formatDate(iso) {
+export function formatDate(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
   return d.toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function Note({ note, open, onToggle }) {
-  const id = `note-${note.slug}`;
+function Tags({ tags }) {
+  if (!tags || tags.length === 0) return null;
   return (
-    <div className="reveal">
-      <article id={id} className={`note card${open ? " is-open" : ""}`}>
-        <div className="note__meta mono">
-          {note.date && <time dateTime={note.date}>{formatDate(note.date)}</time>}
-          {note.draft && <span className="note__draft">Draft, not on the live site</span>}
-        </div>
-        <h3 className="note__title">{note.title}</h3>
-        {note.summary && <p className="note__summary">{note.summary}</p>}
-        {note.tags.length > 0 && (
-          <ul className="tags" aria-label="Tags">
-            {note.tags.map((t) => (
-              <li key={t} className="tag">
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
-        {open && <div id={`${id}-body`} className="note__body">{renderMarkdown(note.body)}</div>}
-        {note.body && (
-          <button
-            type="button"
-            className="note__toggle"
-            aria-expanded={open}
-            aria-controls={`${id}-body`}
-            onClick={onToggle}
-          >
-            {open ? "Show less" : "Read note"}
-          </button>
-        )}
-      </article>
+    <ul className="tags" aria-label="Tags">
+      {tags.map((t) => (
+        <li key={t} className="tag">
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Meta({ note }) {
+  return (
+    <div className="note__meta mono">
+      {note.date && <time dateTime={note.date}>{formatDate(note.date)}</time>}
+      {note.draft && <span className="note__draft">Draft, not on the live site</span>}
     </div>
   );
 }
 
+// The list of notes, each linking to its own page.
 export default function Notes() {
-  const [openSlug, setOpenSlug] = useState(null);
-
-  // Opens a note linked as #note-<slug>, so a note can be shared directly.
-  useEffect(() => {
-    const fromHash = () => {
-      const m = window.location.hash.match(/^#note-(.+)$/);
-      if (m && notes.some((n) => n.slug === m[1])) setOpenSlug(m[1]);
-    };
-    fromHash();
-    window.addEventListener("hashchange", fromHash);
-    return () => window.removeEventListener("hashchange", fromHash);
-  }, []);
-
   if (!hasNotes) return null;
-
   return (
-    <Section id="notes" kicker="Notes" title="Things I've been writing about">
-      <div className="notes">
+    <Section id="notes" kicker="Writing" title="Notes from the work">
+      <ol className="notes">
         {notes.map((n) => (
-          <Note
-            key={n.slug}
-            note={n}
-            open={openSlug === n.slug}
-            onToggle={() => setOpenSlug((s) => (s === n.slug ? null : n.slug))}
-          />
+          <li key={n.slug} className="reveal">
+            <Link to={`/notes/${n.slug}/`} className="note card">
+              <Meta note={n} />
+              <span className="note__title">{n.title}</span>
+              {n.summary && <span className="note__summary">{n.summary}</span>}
+              <Tags tags={n.tags} />
+              <span className="note-teaser__go">
+                Read the note <ArrowRightIcon />
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ol>
     </Section>
+  );
+}
+
+// One note on its own page.
+export function NotePage({ slug }) {
+  const note = noteBySlug[slug];
+  if (!note) return null;
+  return (
+    <article className="section note-page" aria-labelledby="note-title">
+      <div className="container container--narrow">
+        <p className="note-page__back">
+          <Link to="/notes/">← All notes</Link>
+        </p>
+        <header className="note-page__head card">
+          <Meta note={note} />
+          <h1 id="note-title" className="note-page__title">
+            {note.title}
+          </h1>
+          {note.summary && <p className="note__summary">{note.summary}</p>}
+          <Tags tags={note.tags} />
+        </header>
+        <div className="note__body card">{renderMarkdown(note.body)}</div>
+      </div>
+    </article>
   );
 }

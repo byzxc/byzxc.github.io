@@ -5,26 +5,25 @@ import About from "./components/About";
 import Experience from "./components/Experience";
 import Skills from "./components/Skills";
 import Projects from "./components/Projects";
-import Notes, { hasNotes } from "./components/Notes";
+import Notes, { hasNotes, noteBySlug, NotePage } from "./components/Notes";
 import Education from "./components/Education";
 import Contact from "./components/Contact";
-import Chapters from "./components/Chapters";
+import Work from "./components/Work";
+import Career from "./components/Career";
+import Writing from "./components/Writing";
 import StopHeader from "./components/StopHeader";
 import StopNav from "./components/StopNav";
 import Section from "./components/Section";
 import JourneyBackdrop from "./components/JourneyBackdrop";
-import ScrollProgress from "./components/ScrollProgress";
-import { VenomFilter } from "./components/VenomLink";
+import { YardStill } from "./components/Yard3D";
 import { PAGES, useRoute, scrollToHash } from "./lib/router";
-import { STOPS as ALL_STOPS, stopByKey } from "./lib/stops";
+import { STOPS, stopByKey } from "./lib/stops";
 import "./styles.css";
 
-// Notes only gets a stop once at least one note is published.
-const STOPS = ALL_STOPS.filter((s) => s.key !== "notes" || hasNotes);
-
 export const NAV_ITEMS = [
-  { to: "/#about", label: "About", page: "home", section: "about" },
-  ...STOPS.map((s) => ({ to: `/${s.key}/`, label: s.key === "digipen" ? "DigiPen" : s.place, page: s.key })),
+  { to: "/#work", label: "Work", section: "work" },
+  { to: "/#experience", label: "Experience", section: "experience", pages: ["toppan", "psa", "digipen"] },
+  ...(hasNotes ? [{ to: "/notes/", label: "Writing", section: "writing", pages: ["notes", "note"] }] : []),
   { to: "#contact", label: "Contact", section: "contact" },
 ];
 
@@ -56,11 +55,11 @@ function LazyYard() {
   return (
     <div ref={ref} className="yard3d card reveal">
       {near ? (
-        <Suspense fallback={<div className="yard3d__wait">Loading the yard…</div>}>
+        <Suspense fallback={<YardStill />}>
           <Yard3D />
         </Suspense>
       ) : (
-        <div className="yard3d__wait">Loading the yard…</div>
+        <YardStill />
       )}
     </div>
   );
@@ -80,7 +79,7 @@ function useActiveSection(page) {
       },
       { rootMargin: "-45% 0px -50% 0px" }
     );
-    ["about", "contact"].forEach((id) => {
+    ["about", "work", "experience", "writing", "skills", "contact"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
@@ -119,7 +118,9 @@ function Home() {
     <>
       <Hero />
       <About />
-      <Chapters stops={STOPS} />
+      <Work />
+      <Career />
+      <Writing />
       <Skills />
     </>
   );
@@ -165,25 +166,23 @@ function PageBody({ page }) {
       </Stop>
     );
   }
-  if (page === "notes" && hasNotes) {
-    return (
-      <Stop stop={stopByKey.notes}>
-        <Notes />
-      </Stop>
-    );
-  }
+  if (page === "notes" && hasNotes) return <Notes />;
+  if (page.startsWith("note:")) return <NotePage slug={page.slice(5)} />;
   return <Home />;
 }
 
 export default function App() {
   const routed = useRoute();
-  const page = routed === "notes" && !hasNotes ? "home" : routed;
+  const unknownNote = routed.startsWith("note:") && !noteBySlug[routed.slice(5)];
+  const page = (routed === "notes" && !hasNotes) || unknownNote ? "home" : routed;
+  const writing = page === "notes" || page.startsWith("note:");
   const active = useActiveSection(page);
   useReveal(page);
 
   useEffect(() => {
     const info = PAGES.find((p) => p.key === page);
     if (info) document.title = info.title;
+    else if (page.startsWith("note:")) document.title = `${noteBySlug[page.slice(5)].title} · Darren Lin`;
     const frame = window.requestAnimationFrame(scrollToHash);
     return () => window.cancelAnimationFrame(frame);
   }, [page]);
@@ -193,11 +192,10 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <VenomFilter />
       <JourneyBackdrop page={page} stops={STOPS} />
-      <ScrollProgress />
+      {writing && <div className="backdrop backdrop--calm" aria-hidden="true" />}
       <Nav items={NAV_ITEMS} page={page} active={active} />
-      <main id="main" key={page} className="page">
+      <main id="main" key={page} className={`page${writing ? " page--writing" : ""}`}>
         <PageBody page={page} />
         <Contact />
       </main>

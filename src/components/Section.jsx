@@ -1,17 +1,13 @@
 import React from "react";
-import ScrambleText from "./ScrambleText";
-import SectionScene from "./SectionScene";
 
-
-export default function Section({ id, title, kicker, scene, children }) {
+export default function Section({ id, title, kicker, children, className = "" }) {
   return (
-    <section id={id} className="section" aria-labelledby={`${id}-title`}>
-      {scene && <SectionScene kind={scene} />}
+    <section id={id} className={`section ${className}`.trim()} aria-labelledby={`${id}-title`}>
       <div className="container">
         <header className="section__header reveal">
           <p className="section__kicker">{kicker}</p>
           <h2 id={`${id}-title`} className="section__title">
-            <ScrambleText text={title} />
+            {title}
           </h2>
         </header>
         {children}

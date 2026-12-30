@@ -22,13 +22,6 @@ export const STOPS = [
     x: 14.6,
     blurb: "Two games I produced on custom C++ engines, and where I studied.",
   },
-  {
-    key: "notes",
-    place: "Notes",
-    when: "",
-    x: 11.7,
-    blurb: "Things I've written down along the way.",
-  },
 ];
 
 export const stopByKey = Object.fromEntries(STOPS.map((s) => [s.key, s]));

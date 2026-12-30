@@ -20,6 +20,16 @@ const PICTURES = [
 
 // The 3D container yard on the PSA page. It turns slowly by itself; drag
 // sideways to turn it yourself. It only draws while it's on screen.
+// A still of the yard, for browsers that can't run WebGL and while it loads.
+export function YardStill({ note }) {
+  return (
+    <figure className="yard3d__still">
+      <img src="/yard-still.jpg" alt="The 3D container yard: a ship at the quay, a gantry crane over stacks of containers, and light masts" />
+      {note && <figcaption>{note}</figcaption>}
+    </figure>
+  );
+}
+
 export default function Yard3D() {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
@@ -156,7 +166,7 @@ export default function Yard3D() {
     };
   }, []);
 
-  if (failed) return <div className="yard3d__note">This browser can't show the 3D yard.</div>;
+  if (failed) return <YardStill note="Your browser can't run the 3D view, so here's a still of the yard." />;
   return (
     <>
       <canvas ref={ref} role="img" aria-label="A 3D container yard with a gantry crane lifting a container, trucks, a quay crane and a ship" />
