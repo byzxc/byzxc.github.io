@@ -44,7 +44,7 @@ const STOPS = [
   { x: 5.5, top: "#466c99", horizon: "#c9d3da", fog: "#8fa1b4", ink: "#222a3c", sun: [0.62, 0.13], sunColor: "#fffbea", sunSize: 0.035, night: 0, water: 0, warm: "#ffd29a" },
   { x: 8.9, top: "#4a5f8a", horizon: "#e9b37c", fog: "#a98b7b", ink: "#1f2030", sun: [0.76, 0.36], sunColor: "#ffd9a0", sunSize: 0.045, night: 0.1, water: 1, warm: "#ffc777" },
   { x: 11.7, top: "#2f2b56", horizon: "#f06a3c", fog: "#8a4e57", ink: "#170f1c", sun: [0.66, 0.585], sunColor: "#ff9a5c", sunSize: 0.06, night: 0.35, water: 1, warm: "#ffbd6e" },
-  { x: 14.4, top: "#191c42", horizon: "#6a548c", fog: "#3c3561", ink: "#0d0d1c", sun: [0.24, 0.22], sunColor: "#e8e4ff", sunSize: 0.016, night: 0.85, water: 0, warm: "#ffd9a0" },
+  { x: 14.4, top: "#262c63", horizon: "#9a84c6", fog: "#5f5c93", ink: "#1d2039", sun: [0.24, 0.22], sunColor: "#eae6ff", sunSize: 0.018, night: 0.72, water: 0, warm: "#ffd9a0" },
   { x: 17.6, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
   { x: WORLD_LENGTH, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
 ];
@@ -133,7 +133,7 @@ function buildWorld() {
         if (z === "city") scatter(items, rnd, a, b, 0.01, 0.03, (x, r) => ({ type: "tower", x, w: 0.018 + r() * 0.03, h: 0.06 + r() * r() * 0.22, spire: r() < 0.2, lit: windows(r, 4, 10, 0.2) }));
         if (z === "port" || z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.08, 0.22, (x, r) => ({ type: "ship", x, w: 0.08 + r() * 0.08, h: 0.012 + r() * 0.01 }));
         if (z === "port") scatter(items, rnd, a, b, 0.04, 0.09, (x, r) => ({ type: "crane", x, h: 0.07 + r() * 0.03, w: 0.03, lit: false }));
-        if (z === "campus") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "building", x, w: 0.05 + r() * 0.06, h: 0.02 + r() * 0.02, lit: windows(r, 6, 2, 0.4) }));
+        if (z === "campus") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "building", x, w: 0.05 + r() * 0.06, h: 0.02 + r() * 0.02, lit: windows(r, 6, 2, 0.55) }));
         if (z === "coast") items.push({ type: "headland", x: a + (b - a) * 0.55, w: 0.5, h: 0.06 });
       }
       if (li === 2) {
@@ -148,10 +148,11 @@ function buildWorld() {
         }
         if (z === "sea") items.push({ type: "ship", x: a + (b - a) * 0.45, w: 0.42, h: 0.05, big: true });
         if (z === "campus") {
-          scatter(items, rnd, a, b, 0.16, 0.26, (x, r) => ({ type: "building", x, w: 0.18 + r() * 0.14, h: 0.08 + r() * 0.07, lit: windows(r, 10, 3, 0.5), dome: r() < 0.35 }));
+          scatter(items, rnd, a, b, 0.16, 0.26, (x, r) => ({ type: "building", x, w: 0.18 + r() * 0.14, h: 0.08 + r() * 0.07, lit: windows(r, 10, 3, 0.68), dome: r() < 0.35 }));
           scatter(items, rnd, a, b, 0.12, 0.25, (x, r) => ({ type: "tree", x, s: 0.035 + r() * 0.025 }));
         }
         if (z === "coast") items.push({ type: "lighthouse", x: a + (b - a) * 0.5, h: 0.2 });
+        if (z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.25, 0.45, (x, r) => ({ type: "buoy", x, green: r() < 0.5 }));
       }
       if (li === 3) {
         if (z === "dawn") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.05, palm: r() < 0.22 }));
@@ -277,6 +278,44 @@ export function createJourney(canvas, options = {}) {
     }
   };
 
+  // A lit window after dark: its brightness drifts a little, a soft bloom
+  // spreads round it, and now and then a glint sparkles off the glass.
+  // seed is a fixed number from 0 to 1 for this window.
+  const windowLight = (x, y, w, h, color, a, seed, bloom, glint = bloom) => {
+    const drift = 0.8 + 0.2 * Math.sin(now * (0.35 + seed * 0.7) + seed * 40);
+    const k = a * drift;
+    ctx.fillStyle = css(color, k);
+    ctx.fillRect(x, y, w, h);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    if (bloom > 0 && (!lite || seed < 0.4)) {
+      const g = Math.max(w, h) * (3 + seed * 2);
+      ctx.globalAlpha = Math.min(1, k * 0.45 * bloom);
+      ctx.drawImage(glow, cx - g / 2, cy - g / 2, g, g);
+      ctx.globalAlpha = 1;
+    }
+    // a few windows catch a brief glint every several seconds
+    if (glint > 0 && seed < (lite ? 0.03 : 0.07)) {
+      const period = 5 + seed * 60;
+      const t = (now / period + seed * 13) % 1;
+      if (t < 0.08) {
+        const f = Math.sin((t / 0.08) * Math.PI) * glint;
+        const len = Math.max(w, h) * (2.2 + seed * 10);
+        ctx.strokeStyle = css(mix(color, [255, 255, 255], 0.6), 0.9 * f);
+        ctx.lineWidth = Math.max(0.6, h * 0.18);
+        ctx.beginPath();
+        ctx.moveTo(cx - len, cy);
+        ctx.lineTo(cx + len, cy);
+        ctx.moveTo(cx, cy - len * 0.7);
+        ctx.lineTo(cx, cy + len * 0.7);
+        ctx.stroke();
+        ctx.globalAlpha = 0.8 * f;
+        ctx.drawImage(glow, cx - len, cy - len, len * 2, len * 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+
   // Towers have real facades: glass curtain walls, strip windows or punched
   // windows in stone, drawn from a small one-window pattern per layer, style
   // and light, so a whole face costs one fill. The sun lights one side, the
@@ -285,6 +324,8 @@ export function createJourney(canvas, options = {}) {
   const CELL = [0, 0.0045, 0.0065, 0.0095];
   const cellSize = (li, style) => {
     const h = Math.max(2.5, H() * CELL[li]);
+    // style 3: campus halls, with taller floors and wide window bays
+    if (style === 3) return [h * 3.4, h * 2.3];
     return [h * (style === 0 ? 1.25 : style === 1 ? 1.7 : 1.1), h];
   };
   const facadePattern = (li, style, L) => {
@@ -386,7 +427,8 @@ export function createJourney(canvas, options = {}) {
           const r = (it.lit[k + 1] + (it.lit[k] >> 2)) % rows;
           const wx = c * cw + cw * 0.12;
           const wy = (r + 1) * ch + ch * 0.12;
-          light(wx, wy, cw * 0.66, ch * 0.5, L.warm, lightA, li === 3 && night > 0.3 ? s * 0.012 : 0);
+          const seed = (Math.abs(Math.sin(it.x * 57.3 + c * 9.1 + r * 31.7)) * 9301.7) % 1;
+          windowLight(wx, wy, cw * 0.66, ch * 0.5, L.warm, lightA, seed, night > 0.25 ? night * near : 0, night > 0.25 ? night * near : (1 - night) * near * 0.9);
         }
         ctx.globalCompositeOperation = "source-over";
       }
@@ -616,26 +658,38 @@ export function createJourney(canvas, options = {}) {
     const near = 1 - haze;
     const night = L.night;
     const body = mix(L.ink, L.fog, haze);
-    const pat = facadePattern(li, 2, L);
-    const [cw, ch] = cellSize(li, 2);
+    const pat = facadePattern(li, 3, L);
+    const [cw, ch] = cellSize(li, 3);
     ctx.save();
     ctx.translate(x - w / 2, base - h);
     ctx.fillStyle = pat || css(body);
     ctx.fillRect(0, 0, w, h);
     const sunSide = L.sun[0] * width > x ? 1 : -1;
     const edge = Math.max(1, w * 0.06);
-    ctx.fillStyle = css(L.sunColor, 0.16 * near * (1 - night));
+    ctx.fillStyle = css(L.sunColor, 0.16 * near * (1 - night) + 0.22 * near * night);
     ctx.fillRect(sunSide > 0 ? w - edge : 0, 0, edge, h);
+    if (night > 0.3) {
+      // moonlight washing down the walls, brightest along the roofline
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, css(mix(L.fog, L.sunColor, 0.5), 0.26 * near * night));
+      g.addColorStop(1, css(L.fog, 0.06 * night));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.fillStyle = css(mix(L.fog, L.horizon, 0.4), 0.3 * near);
     ctx.fillRect(-w * 0.02, -2, w * 1.04, 3);
     if (it.lit.length && night > 0.05) {
       const cols = Math.max(1, Math.floor(w / cw));
       const rows = Math.max(1, Math.floor(h / ch));
       ctx.globalCompositeOperation = "lighter";
-      for (let k = 0; k < it.lit.length; k += 2) {
-        const c = (it.lit[k] * 3 + it.lit[k + 1]) % cols;
-        const r = it.lit[k + 1] % rows;
-        light(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, 0.6 * night * (1 - haze * 0.5), 0);
+      // each window is on or off by a fixed hash, so the pattern holds still
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const on = Math.abs(Math.sin(it.x * 91.7 + c * 12.9 + r * 78.2)) * 43758.5 % 1;
+          if (on > 0.42) continue;
+          const seed = (on * 7.31 + c * 0.137 + r * 0.291) % 1;
+          windowLight(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, (0.55 + on) * night * (1 - haze * 0.5), seed, night * near);
+        }
       }
       ctx.globalCompositeOperation = "source-over";
     }
@@ -648,7 +702,7 @@ export function createJourney(canvas, options = {}) {
       ctx.arc(dx, base - h, dr, Math.PI, 0);
       ctx.fill();
       const g = ctx.createRadialGradient(dx + sunSide * dr * 0.4, base - h - dr * 0.6, 0, dx, base - h, dr);
-      g.addColorStop(0, css(mix(L.sunColor, L.horizon, 0.5), 0.3 * near * (1 - night * 0.7)));
+      g.addColorStop(0, css(mix(L.sunColor, L.horizon, 0.5), 0.3 * near * (1 - night * 0.7) + 0.3 * near * night));
       g.addColorStop(1, css(L.ink, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -851,6 +905,28 @@ export function createJourney(canvas, options = {}) {
         it.lamp = [x, top - h * 0.7];
         break;
       }
+      case "buoy": {
+        // a channel marker bobbing on the swell, its light blinking
+        const h = s * 0.014;
+        const bob = Math.sin(now * 1.4 + it.x * 11) * h * 0.18;
+        const tilt = Math.sin(now * 1.1 + it.x * 7) * 0.12;
+        ctx.save();
+        ctx.translate(x, base - s * 0.004 + bob);
+        ctx.rotate(tilt);
+        ctx.fillRect(-h * 0.35, -h * 0.25, h * 0.7, h * 0.4);
+        ctx.fillRect(-h * 0.08, -h, h * 0.16, h * 0.8);
+        const lit = (now * 0.8 + it.x * 3) % 2.5 < 0.35;
+        const c = it.green ? [90, 255, 140] : [255, 80, 70];
+        ctx.fillStyle = css(mix(L.ink, c, 0.5));
+        ctx.fillRect(-h * 0.14, -h * 1.15, h * 0.28, h * 0.25);
+        if (lit && L.night > 0.3) {
+          ctx.globalCompositeOperation = "lighter";
+          light(-h * 0.1, -h * 1.12, h * 0.2, h * 0.2, c, 0.9 * L.night, s * 0.03);
+          ctx.globalCompositeOperation = "source-over";
+        }
+        ctx.restore();
+        break;
+      }
       case "rock": {
         const w = it.w * s;
         const h = it.h * s;
@@ -972,6 +1048,7 @@ export function createJourney(canvas, options = {}) {
     ctx.arc(sunX, sunY, sr, 0, Math.PI * 2);
     ctx.fill();
 
+    if (L.night > 0.6) drawShootingStar(L, time, s, horizonY);
     drawClouds(camX, L, time, s);
     if (L.night < 0.4) drawBirds(L, time, s);
     if (L.night > 0.6) drawPlane(L, time, s);
@@ -1017,6 +1094,7 @@ export function createJourney(canvas, options = {}) {
         });
       }
       if (li < 3) haze(base, s * 0.05 * (3 - li), L.fog, 0.35 - li * 0.08);
+      if (li === 2) drawMist(camX, L, time, s, base);
       if (li === 3 && L.night > 0.5 && L.water < 0.5) drawFireflies(L, time, s);
       if (li === 3 && mascotState) drawMascot(mascotState, L, time);
     }
@@ -1049,6 +1127,55 @@ export function createJourney(canvas, options = {}) {
   };
 
   // the sea: sky colours, darker, with the far land mirrored in it
+  // low mist drifting slowly across the land, thicker over the water
+  const drawMist = (camX, L, time, s, y) => {
+    const n = lite ? 2 : 4;
+    const a = (0.07 + 0.08 * Math.min(1, L.water) + 0.05 * L.night) * (lite ? 0.8 : 1);
+    const col = mix(L.fog, L.horizon, 0.3);
+    for (let i = 0; i < n; i += 1) {
+      const span = width * 1.6;
+      const cx = ((((i * 0.37 + time * (0.006 + i * 0.002) - camX * 0.04) % 1) + 1) % 1) * (span + width * 0.8) - width * 0.4;
+      const cy = y - s * (0.01 + i * 0.012);
+      const rw = width * (0.35 + i * 0.08);
+      const rh = s * (0.025 + i * 0.006);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(rw / rh, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rh);
+      g.addColorStop(0, css(col, a * (0.7 + 0.3 * Math.sin(time * 0.2 + i))));
+      g.addColorStop(1, css(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(-rh, -rh, rh * 2, rh * 2);
+      ctx.restore();
+    }
+  };
+
+  // now and then a shooting star crosses the night sky
+  const drawShootingStar = (L, time, s, horizonY) => {
+    const period = 9;
+    const n = Math.floor(time / period);
+    const t = (time % period) / period;
+    if (t > 0.08) return;
+    const r = random(n * 7919 + 13);
+    const x0 = width * (0.15 + r() * 0.7);
+    const y0 = horizonY * (0.08 + r() * 0.35);
+    const dir = r() < 0.5 ? -1 : 1;
+    const k = t / 0.08;
+    const len = s * 0.12;
+    const hx = x0 + dir * len * 2.2 * k;
+    const hy = y0 + len * 0.9 * k;
+    const a = Math.sin(k * Math.PI) * (L.night - 0.6) * 2.5;
+    const g = ctx.createLinearGradient(hx, hy, hx - dir * len, hy - len * 0.4);
+    g.addColorStop(0, `rgba(240, 244, 255, ${Math.min(1, a).toFixed(3)})`);
+    g.addColorStop(1, "rgba(240, 244, 255, 0)");
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx - dir * len, hy - len * 0.4);
+    ctx.stroke();
+  };
+
   const drawWater = (camX, L, horizonY, time) => {
     const s = H();
     const shore = LAYERS[3].base * s;
