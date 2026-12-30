@@ -1,3 +1,5 @@
+import { SKY_SH, SKY_SUN } from "./yardSky";
+
 // A small 3D container yard drawn with plain WebGL (no libraries), for the
 // PSA page: two blocks of stacked containers, a yard gantry crane rolling
 // along one block and lifting a box, trucks in the lane, a quay crane and a
@@ -28,6 +30,7 @@ const PLAIN = 0;
 const CONTAINER = 1;
 const LAMP = 2;
 const WATER = 3;
+const GROUND = 4;
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -38,14 +41,17 @@ function rng(seed) {
 }
 
 // --- geometry ---------------------------------------------------------------
-// one vertex: position 3, normal 3, colour 3, face uv 2, face size 2, kind 1
-const STRIDE = 14;
+// one vertex: position 3, normal 3, colour 3, face uv 2, face size 2, kind 1,
+// tangent 3 (the direction the face's u runs, for the surface detail maps)
+const STRIDE = 17;
 
 function mesh() {
   const v = [];
   const rgb = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
   const quad = (p0, p1, p2, p3, n, col, w, h, kind) => {
     const c = rgb(col);
+    const tl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) || 1;
+    const tg = [(p1[0] - p0[0]) / tl, (p1[1] - p0[1]) / tl, (p1[2] - p0[2]) / tl];
     const pts = [
       [p0, 0, 0],
       [p1, 1, 0],
@@ -54,7 +60,7 @@ function mesh() {
       [p2, 1, 1],
       [p3, 0, 1],
     ];
-    pts.forEach(([p, u, t]) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], u, t, w, h, kind));
+    pts.forEach(([p, u, t]) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], u, t, w, h, kind, tg[0], tg[1], tg[2]));
   };
   // a box from its lowest corner (x, y, z) and its size
   const box = (x, y, z, sx, sy, sz, col, kind = PLAIN) => {
@@ -77,8 +83,9 @@ function buildStatic() {
   const pick = () => BOX_COLORS[Math.floor(r() * BOX_COLORS.length)];
 
   // ground, the quay's edge and the sea
-  m.box(-240, -0.4, -240, 480, 0.4, 266, [46, 50, 56]);
-  m.box(-240, -0.4, 26, 480, 0.4, 6, [88, 90, 92]);
+  const footprints = [];
+  m.box(-240, -0.4, -240, 480, 0.4, 266, [66, 68, 70], GROUND);
+  m.box(-240, -0.4, 26, 480, 0.4, 6, [118, 116, 112], GROUND);
   m.box(-240, -1.6, 32, 480, 0.2, 240, [22, 44, 66], WATER);
   // lane markings
   [-4.6, 2.6].forEach((z) => m.box(-60, 0, z, 120, 0.03, 0.18, [168, 140, 60]));
@@ -86,18 +93,19 @@ function buildStatic() {
   // crane rails along the quay
   [27.2, 31.2].forEach((z) => m.box(-120, 0, z, 240, 0.15, 0.25, [70, 70, 72]));
 
-  // two yard blocks of stacked containers, with the truck lane between
-  const blocks = [-23, 4];
-  blocks.forEach((z0, bi) => {
+  // the far yard block; the near one, which the crane works, is drawn box by
+  // box from the yard's state, so the crane can really move its containers
+  const blocks = [-23];
+  blocks.forEach((z0) => {
     for (let bay = 0; bay < 5; bay += 1) {
       for (let row = 0; row < 6; row += 1) {
         const edge = bay === 0 || bay === 4;
         let tiers = Math.floor(r() * 5);
         if (edge) tiers = Math.min(tiers, 2);
-        if (bi === 1 && bay === 2 && row < 3) tiers = Math.min(tiers, 1); // where the crane works
         const x = -33 + bay * (L + 1.0);
         const z = z0 + row * (W + 0.45);
         for (let t = 0; t < tiers; t += 1) m.box(x, t * H, z, L, H - 0.04, W, pick(), CONTAINER);
+        if (tiers) footprints.push([x, z, L, W, tiers * H]);
       }
     }
   });
@@ -137,7 +145,7 @@ function buildStatic() {
       for (let t = 0; t < tiers; t += 1) m.box(-40 + bay * (L + 0.6), 5 + t * H, 36.4 + row * (W + 0.1), L, H - 0.04, W, pick(), CONTAINER);
     }
   }
-  return new Float32Array(m.v);
+  return { data: new Float32Array(m.v), footprints };
 }
 
 // the yard gantry crane, in its own frame: it rolls along x
@@ -173,6 +181,37 @@ function buildLoad(withBox, color) {
   return new Float32Array(m.v);
 }
 
+// one container, from its lowest corner
+function buildBox(color) {
+  const m = mesh();
+  m.box(0, 0, 0, L, H - 0.04, W, color, CONTAINER);
+  return new Float32Array(m.v);
+}
+
+// the block the crane works: 5 bays along x, 6 rows across z, up to 4 high
+const BLOCK_Z = 4;
+const BAYS = 5;
+const ROWS = 6;
+const MAX_TIERS = 4;
+const bayX = (bay) => -33 + bay * (L + 1.0);
+const rowZ = (row) => BLOCK_Z + row * (W + 0.45);
+
+function buildBlock() {
+  const r = rng(11);
+  const stacks = [];
+  for (let bay = 0; bay < BAYS; bay += 1) {
+    for (let row = 0; row < ROWS; row += 1) {
+      const edge = bay === 0 || bay === BAYS - 1;
+      let tiers = Math.floor(r() * 5);
+      if (edge) tiers = Math.min(tiers, 2);
+      const boxes = [];
+      for (let t = 0; t < tiers; t += 1) boxes.push(Math.floor(r() * BOX_COLORS.length));
+      stacks.push(boxes);
+    }
+  }
+  return stacks;
+}
+
 // four hoist cables, one unit tall: stretched to reach the trolley
 function buildCables() {
   const m = mesh();
@@ -183,7 +222,8 @@ function buildCables() {
 function buildTruck(color) {
   const m = mesh();
   m.box(L / 2 + 0.3, 0.5, -1.2, 3, 2.6, 2.4, [214, 214, 210]); // cab
-  m.box(L / 2 + 0.5, 2.2, -1.1, 2.6, 0.9, 2.2, [40, 46, 56]); // windows
+  // windows: a band just outside the cab's walls and below its roof, so the two never share a surface
+  m.box(L / 2 + 0.25, 2.1, -1.25, 3.1, 0.75, 2.5, [40, 46, 56]);
   m.box(-L / 2, 0.5, -1.15, L + 0.4, 0.5, 2.3, [50, 50, 54]); // chassis
   m.box(-L / 2, 0, -1.2, L + 3.6, 0.6, 2.4, [24, 24, 26]); // wheels
   m.box(-L / 2, 1.0, -W / 2, L, H - 0.04, W, color, CONTAINER);
@@ -233,74 +273,169 @@ const lookAt = (eye, at, up) => {
 
 // --- shaders ----------------------------------------------------------------
 const VS = `
-attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute vec4 aUv; attribute float aKind;
-uniform mat4 uViewProj; uniform mat4 uModel; uniform mat4 uLight;
-varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
+attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute vec4 aUv; attribute float aKind; attribute vec3 aTangent;
+uniform mat4 uViewProj; uniform mat4 uModel; uniform mat4 uLight; uniform float uNormalOffset;
+varying vec3 vWorld; varying vec3 vN; varying vec3 vT; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
 void main() {
   vec4 w = uModel * vec4(aPos, 1.0);
   vWorld = w.xyz;
   vN = (uModel * vec4(aNormal, 0.0)).xyz;
+  vT = (uModel * vec4(aTangent, 0.0)).xyz;
   vColor = pow(aColor, vec3(2.2));
   vUv = aUv;
   vKind = aKind;
-  vLightPos = uLight * w;
+  // look up the shadow from a point nudged off the surface, which keeps
+  // soft shadows free of speckles and bands on surfaces the sun grazes
+  vLightPos = uLight * (w + vec4(normalize(vN) * uNormalOffset, 0.0));
   gl_Position = uViewProj * w;
 }`;
 
-const FS = `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
+// Physically based shading: the sun with soft shadows, light from the sky
+// (spherical harmonics) and blurred sky reflections, with surface detail maps
+// for container steel, concrete and painted steel, and shade where things
+// meet, read from a small height map of the yard.
+const FS_BODY = `
+varying vec3 vWorld; varying vec3 vN; varying vec3 vT; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
+uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uFog; uniform vec3 uEye; uniform vec3 uSH[9];
+uniform sampler2D uShadow; uniform float uTexel; uniform float uShadowOn;
+uniform sampler2D uHeight; uniform vec4 uHeightArea;
+uniform sampler2D uSteelD; uniform sampler2D uSteelN; uniform sampler2D uGroundD; uniform sampler2D uGroundN;
+uniform sampler2D uPaintD; uniform sampler2D uSky;
+const float PI = 3.14159265;
+float unpack(vec4 c) { return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float tap(vec3 p, vec2 o) {
+  float d = unpack(texture2D(uShadow, p.xy + o * uTexel * 2.2));
+  return p.z - 0.0008 > d ? 0.0 : 1.0;
+}
+float shadowAt(vec3 p) {
+  if (uShadowOn < 0.5) return 1.0;
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+  float s = tap(p, vec2(-0.94, -0.40)) + tap(p, vec2(0.95, -0.77)) + tap(p, vec2(-0.09, -0.93))
+          + tap(p, vec2(0.34, 0.29)) + tap(p, vec2(-0.82, 0.54)) + tap(p, vec2(0.54, 0.84));
+#if TAPS > 6
+  s += tap(p, vec2(-0.38, -0.12)) + tap(p, vec2(0.44, -0.29)) + tap(p, vec2(-0.25, 0.92))
+     + tap(p, vec2(0.97, 0.21)) + tap(p, vec2(-0.55, -0.80)) + tap(p, vec2(0.08, 0.52));
+  return s / 12.0;
+#else
+  return s / 6.0;
+#endif
+}
+vec3 skyLight(vec3 n) {
+  vec3 c = uSH[0] + uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x + uSH[4] * n.x * n.y + uSH[5] * n.y * n.z
+         + uSH[6] * (3.0 * n.y * n.y - 1.0) + uSH[7] * n.x * n.z + uSH[8] * (n.x * n.x - n.z * n.z);
+  return max(c, vec3(0.0));
+}
+vec3 skyReflect(vec3 d, float rough) {
+  vec2 uv = vec2(atan(d.x, d.z) / (2.0 * PI) + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI);
+  vec3 glossy = texture2D(uSky, vec2(uv.x, uv.y * 0.5)).rgb;
+  vec3 dull = texture2D(uSky, vec2(uv.x, 0.5 + uv.y * 0.5)).rgb;
+  vec3 c = mix(glossy, dull, smoothstep(0.15, 0.7, rough));
+  return pow(c, vec3(2.2)) * 2.0;
+}
+float heightAt(vec2 xz) { return texture2D(uHeight, (xz - uHeightArea.xy) * uHeightArea.zw).r * 12.0; }
+float occlusion(vec3 p, vec3 n) {
+  if (n.y > 0.5) return 1.0 - 0.6 * clamp((heightAt(p.xz) - p.y) / 2.6, 0.0, 1.0);
+  if (abs(n.y) < 0.5) return 1.0 - 0.55 * clamp((heightAt(p.xz + n.xz * 1.3) - p.y) / 4.0, 0.0, 1.0);
+  return 0.7;
+}
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+  float kind = vKind;
+  if (kind > 1.5 && kind < 2.5) { gl_FragColor = vec4(pow(aces(vColor * 1.6), vec3(1.0/2.2)), 1.0); return; }
+  vec3 n = normalize(vN);
+  vec3 t = normalize(vT - n * dot(vT, n));
+  vec3 b = cross(n, t);
+  vec2 m = vUv.xy * vUv.zw; // metres across the face
+  vec3 albedo = vColor;
+  float rough = 0.6;
+  float metal = 0.0;
+  vec3 rust = vec3(0.30, 0.12, 0.05);
+  if (kind > 0.5 && kind < 1.5) {
+    // each container picks its own part of the texture, so the rust and dents don't repeat box to box
+    vec3 cell = floor(vWorld / vec3(12.2, 2.6, 2.89) + 0.001);
+    float o = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    vec2 mu = m / 1.2 + vec2(o * 7.0, o * 3.0);
+    vec3 d = texture2D(uSteelD, mu).rgb;
+    vec3 nm = texture2D(uSteelN, mu).rgb * 2.0 - 1.0;
+    albedo *= 0.5 + 0.75 * d.r;
+    albedo = mix(albedo, rust, d.b * 0.8);
+    rough = d.g;
+    metal = 0.15 * d.b;
+    n = normalize(t * nm.x + b * nm.y + n * nm.z);
+  } else if (kind > 3.5) {
+    vec3 d = texture2D(uGroundD, m / 9.0).rgb;
+    vec3 nm = texture2D(uGroundN, m / 9.0).rgb * 2.0 - 1.0;
+    // a second, much larger sample breaks up the repeat
+    float big = texture2D(uGroundD, m / 47.0 + 0.31).r;
+    albedo *= (0.45 + 0.85 * d.r) * (0.75 + 0.5 * big);
+    albedo = mix(albedo, vec3(0.05, 0.05, 0.055), d.b * 0.5);
+    rough = d.g;
+    n = normalize(t * nm.x + b * nm.y + n * nm.z);
+  } else if (kind < 0.5) {
+    vec3 d = texture2D(uPaintD, m / 2.0).rgb;
+    albedo *= 0.55 + 0.6 * d.r;
+    albedo = mix(albedo, rust, d.b * 0.7);
+    rough = d.g;
+  }
+  vec3 v = normalize(uEye - vWorld);
+  if (kind > 2.5 && kind < 3.5) {
+    // the sea: a dark body with sky reflections, rippled
+    float fade = 1.0 - smoothstep(40.0, 160.0, length(uEye - vWorld));
+    vec2 wv = vec2(sin(vWorld.x * 0.21 + vWorld.z * 0.07) + 0.5 * sin(vWorld.x * 0.53 - vWorld.z * 0.31),
+                   sin(vWorld.z * 0.27 - vWorld.x * 0.11) + 0.5 * sin(vWorld.z * 0.61 + vWorld.x * 0.19));
+    vec3 wn = normalize(vec3(wv.x * 0.025 * fade, 1.0, wv.y * 0.025 * fade));
+    float f = 0.02 + 0.98 * pow(1.0 - max(dot(wn, v), 0.0), 5.0);
+    vec3 col = albedo * skyLight(wn) * 0.6 + skyReflect(reflect(-v, wn), 0.1) * f;
+    vec3 h = normalize(uSun + v);
+    col += uSunCol * pow(max(dot(wn, h), 0.0), 220.0) * 2.5;
+    col = pow(aces(col), vec3(1.0/2.2));
+    col = mix(col, uFog, smoothstep(90.0, 330.0, length(uEye - vWorld)));
+    gl_FragColor = vec4(col, 1.0);
+    return;
+  }
+  // darker edges, so each box reads on its own
+  vec2 e = min(vUv.xy, 1.0 - vUv.xy) * vUv.zw;
+  float edge = mix(0.7, 1.0, smoothstep(0.0, 0.12, min(e.x, e.y)));
+  float ao = occlusion(vWorld, normalize(vN)) * edge;
+  vec3 lp = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
+  float sh = shadowAt(lp);
+  vec3 l = uSun;
+  vec3 h = normalize(l + v);
+  float ndl = max(dot(n, l), 0.0);
+  float ndv = max(dot(n, v), 0.001);
+  float ndh = max(dot(n, h), 0.0);
+  float vdh = max(dot(v, h), 0.0);
+  float a = rough * rough;
+  float a2 = a * a;
+  float dd = ndh * ndh * (a2 - 1.0) + 1.0;
+  float D = a2 / (PI * dd * dd);
+  float k = (rough + 1.0) * (rough + 1.0) / 8.0;
+  float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
+  vec3 F0 = mix(vec3(0.04), albedo, metal);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+  vec3 spec = D * G * F / (4.0 * ndv * max(ndl, 0.001));
+  vec3 kd = (1.0 - F) * (1.0 - metal);
+  vec3 col = (kd * albedo + spec * PI) * uSunCol * ndl * sh;
+  // light from the sky, and its reflection (a quick fit for the split-sum terms)
+  vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+  vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+  vec4 r = rough * c0 + c1;
+  float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
+  vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
+  vec3 specIbl = skyReflect(reflect(-v, n), rough) * (F0 * ab.x + ab.y);
+  col += (albedo * (1.0 - metal) * skyLight(n) + specIbl) * ao;
+  col = pow(aces(col * 0.95), vec3(1.0/2.2));
+  // far away fades into the card's own colour, so the ground has no edge
+  col = mix(col, uFog, smoothstep(90.0, 330.0, length(uEye - vWorld)));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const precisionHeader = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 vWorld; varying vec3 vN; varying vec3 vColor; varying vec4 vUv; varying float vKind; varying vec4 vLightPos;
-uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uBounce; uniform vec3 uFog; uniform vec3 uEye;
-uniform sampler2D uShadow; uniform float uTexel; uniform float uShadowOn;
-float unpack(vec4 c) { return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
-float shadowAt(vec3 p) {
-  if (uShadowOn < 0.5) return 1.0;
-  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 1.0;
-  float lit = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-    float d = unpack(texture2D(uShadow, p.xy + vec2(float(i), float(j)) * uTexel));
-    lit += p.z - 0.0018 > d ? 0.0 : 1.0;
-  }
-  return lit / 9.0;
-}
-void main() {
-  vec3 n = normalize(vN);
-  vec3 base = vColor;
-  float kind = vKind;
-  if (kind > 1.5 && kind < 2.5) { gl_FragColor = vec4(pow(vColor * 1.25, vec3(1.0/2.2)), 1.0); return; }
-  bool side = abs(n.y) < 0.5;
-  // ribbed container walls
-  if (kind > 0.5 && kind < 1.5 && side) {
-    float s = fract(vUv.x * vUv.z * 2.6);
-    base *= 0.82 + 0.18 * smoothstep(0.15, 0.45, s) * (1.0 - smoothstep(0.65, 0.95, s));
-  }
-  // darker edges, so each box reads on its own
-  vec2 m = min(vUv.xy, 1.0 - vUv.xy) * vUv.zw;
-  base *= mix(0.62, 1.0, smoothstep(0.0, 0.14, min(m.x, m.y)));
-  // a little shade where walls meet the ground
-  float ao = side ? mix(0.5, 1.0, smoothstep(0.0, 2.4, vWorld.y)) : 1.0;
-  vec3 lp = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
-  float sh = shadowAt(lp);
-  float ndl = max(dot(n, uSun), 0.0);
-  vec3 hemi = mix(uBounce, uSky, n.y * 0.5 + 0.5);
-  vec3 col = base * (hemi * ao + uSunCol * ndl * sh);
-  vec3 v = normalize(uEye - vWorld);
-  if (kind > 2.5) {
-    float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 80.0);
-    float ripple = sin(vWorld.x * 0.7 + vWorld.z * 0.3) * sin(vWorld.z * 1.3) * 0.5 + 0.5;
-    col += uSunCol * spec * (0.4 + 0.6 * ripple) * sh;
-  }
-  col = col / (col + vec3(0.85)) * 1.55;
-  col = pow(col, vec3(1.0/2.2));
-  // far away fades into the card's own colour, so the ground has no edge
-  float dist = length(uEye - vWorld);
-  col = mix(col, uFog, smoothstep(90.0, 330.0, dist));
-  gl_FragColor = vec4(col, 1.0);
-}`;
+`;
 
 const SVS = `
 attribute vec3 aPos; uniform mat4 uLight; uniform mat4 uModel;
@@ -337,11 +472,12 @@ function program(gl, vs, fs) {
 
 export function createYard(gl, options = {}) {
   if (!gl) return null;
-  const main = program(gl, VS, FS);
+  const lite = !!options.lite; // phones: fewer shadow samples
+  const main = program(gl, VS, `${precisionHeader}#define TAPS ${lite ? 6 : 12}\n${FS_BODY}`);
   const shade = program(gl, SVS, SFS);
   const loc = (p, n) => gl.getUniformLocation(p, n);
-  const attr = ["aPos", "aNormal", "aColor", "aUv", "aKind"].map((n) => gl.getAttribLocation(main, n));
-  const sizes = [3, 3, 3, 4, 1];
+  const attr = ["aPos", "aNormal", "aColor", "aUv", "aKind", "aTangent"].map((n) => gl.getAttribLocation(main, n));
+  const sizes = [3, 3, 3, 4, 1, 3];
 
   const upload = (data) => {
     const buf = gl.createBuffer();
@@ -349,12 +485,12 @@ export function createYard(gl, options = {}) {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return { buf, count: data.length / STRIDE };
   };
-  const loadColor = BOX_COLORS[3];
+  const boxParts = BOX_COLORS.map((c) => upload(buildBox(c)));
+  const still = buildStatic();
   const parts = {
-    yard: upload(buildStatic()),
+    yard: upload(still.data),
     gantry: upload(buildGantry()),
     trolley: upload(buildTrolley()),
-    loaded: upload(buildLoad(true, loadColor)),
     empty: upload(buildLoad(false)),
     cables: upload(buildCables()),
     truckA: upload(buildTruck(BOX_COLORS[0])),
@@ -380,8 +516,110 @@ export function createYard(gl, options = {}) {
   const shadowOn = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  // surface detail textures: a flat stand-in until each picture has loaded
+  const aniso =
+    gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+  const makeTexture = (rgba) => {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return tex;
+  };
+  const textures = {
+    steelD: makeTexture([184, 120, 0, 255]),
+    steelN: makeTexture([128, 128, 255, 255]),
+    groundD: makeTexture([158, 224, 0, 255]),
+    groundN: makeTexture([128, 128, 255, 255]),
+    paintD: makeTexture([189, 128, 0, 255]),
+    sky: makeTexture([120, 110, 100, 255]),
+  };
+  // a picture is an <img> or { width, height, data } with RGBA bytes
+  const setImage = (name, img) => {
+    const tex = textures[name];
+    if (!tex || !img) return;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (img.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, img.data);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    if (name === "sky") {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return;
+    }
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, lite ? 2 : 8);
+  };
+
+  // a soft height map of the yard, for the shade where containers stand close
+  // together and where they meet the ground; redrawn when the crane moves a box
+  const HM_W = 256;
+  const HM_D = 160;
+  const HM_X0 = -64;
+  const HM_Z0 = -48;
+  const HM_CELL = 0.5;
+  const heightTex = gl.createTexture();
+  const heights = new Float32Array(HM_W * HM_D);
+  const blurred = new Float32Array(HM_W * HM_D);
+  const bytes = new Uint8Array(HM_W * HM_D * 4);
+  gl.bindTexture(gl.TEXTURE_2D, heightTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, HM_W, HM_D, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const blurPass = (src, dst, dx, dy, radius) => {
+    for (let z = 0; z < HM_D; z += 1)
+      for (let x = 0; x < HM_W; x += 1) {
+        let sum = 0;
+        let n = 0;
+        for (let k = -radius; k <= radius; k += 1) {
+          const xx = x + k * dx;
+          const zz = z + k * dy;
+          if (xx < 0 || zz < 0 || xx >= HM_W || zz >= HM_D) continue;
+          sum += src[zz * HM_W + xx];
+          n += 1;
+        }
+        dst[z * HM_W + x] = sum / n;
+      }
+  };
+  const drawHeights = (rects) => {
+    heights.fill(0);
+    rects.forEach(([x, z, w, d, h]) => {
+      const x0 = Math.max(0, Math.floor((x - HM_X0) / HM_CELL));
+      const x1 = Math.min(HM_W, Math.ceil((x + w - HM_X0) / HM_CELL));
+      const z0 = Math.max(0, Math.floor((z - HM_Z0) / HM_CELL));
+      const z1 = Math.min(HM_D, Math.ceil((z + d - HM_Z0) / HM_CELL));
+      for (let zz = z0; zz < z1; zz += 1)
+        for (let xx = x0; xx < x1; xx += 1) heights[zz * HM_W + xx] = Math.max(heights[zz * HM_W + xx], h);
+    });
+    blurPass(heights, blurred, 1, 0, 4);
+    blurPass(blurred, heights, 0, 1, 4);
+    for (let i = 0; i < heights.length; i += 1) {
+      const v = Math.min(255, Math.round((heights[i] / 12) * 255));
+      bytes[i * 4] = v;
+      bytes[i * 4 + 1] = v;
+      bytes[i * 4 + 2] = v;
+      bytes[i * 4 + 3] = 255;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, heightTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, HM_W, HM_D, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+  };
+
+  // light from the golden-hour sky: the shader evaluates the polynomials, so
+  // the basis constants are folded into the colours here
+  const SH_K = [0.282095, 0.488603, 0.488603, 0.488603, 1.092548, 1.092548, 0.315392, 1.092548, 0.546274];
+  const shFlat = new Float32Array(27);
+  SKY_SH.forEach((c, i) => {
+    for (let k = 0; k < 3; k += 1) shFlat[i * 3 + k] = c[k] * SH_K[i];
+  });
+
   // late-afternoon sun, low in the west
-  const sun = norm([0.7, 0.4, -0.55]);
+  const sun = norm(SKY_SUN);
   const lightView = lookAt([sun[0] * 120, sun[1] * 120, sun[2] * 120], [0, 0, 4], [0, 1, 0]);
   const lightMat = mul(ortho(-80, 80, -60, 60, 10, 260), lightView);
 
@@ -405,49 +643,108 @@ export function createYard(gl, options = {}) {
     });
   };
 
-  // where each moving thing is at time t
-  const layout = (t) => {
-    const cycle = (t % 24) / 24; // the gantry's work cycle
-    const gx = -33 + 2 * (L + 1) + L / 2 + Math.sin(t * 0.08) * 9;
-    // trolley travels across the rows, the spreader drops, lifts a box, carries it back
-    const ph = cycle * 4;
-    const row = (n) => RTG_Z0 + 2.2 + n * (W + 0.45) + W / 2;
-    const zA = row(0.5);
-    const zB = row(4.5);
-    let tz;
-    let drop;
-    let carrying;
-    if (ph < 1) {
-      tz = zA + (zB - zA) * (0.5 - 0.5 * Math.cos(ph * Math.PI));
-      drop = 0;
-      carrying = false;
-    } else if (ph < 2) {
-      tz = zB;
-      drop = Math.sin((ph - 1) * Math.PI);
-      carrying = ph > 1.5;
-    } else if (ph < 3) {
-      tz = zB + (zA - zB) * (0.5 - 0.5 * Math.cos((ph - 2) * Math.PI));
-      drop = 0;
-      carrying = true;
-    } else {
-      tz = zA;
-      drop = Math.sin((ph - 3) * Math.PI);
-      carrying = ph < 3.5;
+  // The crane's work, one job after another: roll along the block to a bay,
+  // run the trolley across to a stack, lower the spreader and lift its top
+  // container, carry it across the rows and set it down on another stack.
+  // The containers really move, so the block slowly changes as it works.
+  const stacks = buildBlock();
+  let heightsDirty = true;
+  const stackAt = (bay, row) => stacks[bay * ROWS + row];
+  const RAISED = RTG_TOP - 1.2;
+  const JOB = 17; // seconds per job
+  const pickRand = rng(5);
+  let job = null;
+
+  const planJob = (start, fromBay, fromZ) => {
+    // a bay with a box to lift and room to set it down
+    for (let tries = 0; tries < 40; tries += 1) {
+      const bay = Math.floor(pickRand() * BAYS);
+      if (bay === fromBay && tries < 20) continue;
+      const rows = [...Array(ROWS).keys()];
+      const full = rows.filter((row) => stackAt(bay, row).length > 0);
+      const room = rows.filter((row) => stackAt(bay, row).length < MAX_TIERS);
+      if (!full.length || !room.length) continue;
+      const pick = full[Math.floor(pickRand() * full.length)];
+      const choices = room.filter((row) => row !== pick);
+      if (!choices.length) continue;
+      const drop = choices[Math.floor(pickRand() * choices.length)];
+      return { start, fromBay, fromZ, bay, pick, drop, box: null, grabbed: false, placed: false };
     }
-    const hoistY = RTG_TOP - 1.2 - drop * 8.5;
+    return { start, fromBay, fromZ, bay: fromBay, pick: -1, drop: -1, box: null, grabbed: true, placed: true };
+  };
+
+  const ease = (k) => {
+    const c = Math.min(1, Math.max(0, k));
+    return c * c * (3 - 2 * c);
+  };
+
+  const layout = (t) => {
+    if (!job) job = planJob(t, 2, rowZ(2) + W / 2);
+    while (t >= job.start + JOB) {
+      // finish the job's moves in case frames were skipped
+      if (!job.grabbed && job.pick >= 0) job.box = stackAt(job.bay, job.pick).pop();
+      if (!job.placed && job.box != null) stackAt(job.bay, job.drop).push(job.box);
+      heightsDirty = true;
+      job = planJob(job.start + JOB, job.bay, job.drop >= 0 ? rowZ(job.drop) + W / 2 : job.fromZ);
+    }
+    const k = t - job.start;
+    const centreX = (bay) => bayX(bay) + L / 2;
+    const gx = centreX(job.fromBay) + (centreX(job.bay) - centreX(job.fromBay)) * ease(k / 6);
+    const pickZ = job.pick >= 0 ? rowZ(job.pick) + W / 2 : job.fromZ;
+    const dropZ = job.drop >= 0 ? rowZ(job.drop) + W / 2 : job.fromZ;
+    const pickH = job.pick >= 0 ? (stackAt(job.bay, job.pick).length + (job.grabbed ? 1 : 0)) * H : RAISED;
+    const dropH = job.drop >= 0 ? (stackAt(job.bay, job.drop).length + (job.placed ? 0 : 1)) * H : RAISED;
+    let tz = job.fromZ;
+    let hoistY = RAISED;
+    if (k >= 6 && k < 8) tz = job.fromZ + (pickZ - job.fromZ) * ease((k - 6) / 2);
+    else if (k >= 8 && k < 11) {
+      tz = pickZ;
+      // down to the top box, a short pause, and back up
+      const d = k < 9.5 ? ease((k - 8) / 1.5) : 1 - ease((k - 9.5) / 1.5);
+      hoistY = RAISED + (pickH - RAISED) * d;
+      if (k >= 9.5 && !job.grabbed) {
+        job.box = job.pick >= 0 ? stackAt(job.bay, job.pick).pop() : null;
+        job.grabbed = true;
+        heightsDirty = true;
+      }
+    } else if (k >= 11 && k < 13.5) tz = pickZ + (dropZ - pickZ) * ease((k - 11) / 2.5);
+    else if (k >= 13.5) {
+      tz = dropZ;
+      const d = k < 15 ? ease((k - 13.5) / 1.5) : 1 - ease((k - 15) / 1.5);
+      hoistY = RAISED + (dropH - RAISED) * d;
+      if (k >= 15 && !job.placed) {
+        if (job.box != null) stackAt(job.bay, job.drop).push(job.box);
+        job.box = null;
+        job.placed = true;
+        heightsDirty = true;
+      }
+    }
+
     const lane = (speed, offset) => {
       const span = 130;
       const p = ((t * speed + offset) % span + span) % span;
       return p - span / 2;
     };
-    return [
+    const list = [
       { part: parts.gantry, model: translate(gx, 0, 0) },
       { part: parts.trolley, model: translate(gx, 0, tz) },
-      { part: carrying ? parts.loaded : parts.empty, model: translate(gx, hoistY, tz) },
+      { part: parts.empty, model: translate(gx, hoistY, tz) },
       { part: parts.cables, model: mul(translate(gx, hoistY + 0.35, tz), scaleY(RTG_TOP + 1.3 - hoistY - 0.35)) },
       { part: parts.truckA, model: translate(lane(7, 0), 0, -2.6) },
       { part: parts.truckB, model: mul(translate(-lane(5.5, 50), 0, 0.6), rotateY(Math.PI)) },
     ];
+    if (job.box != null && job.grabbed && !job.placed) {
+      list.push({ part: boxParts[job.box], model: translate(gx - L / 2, hoistY - H + 0.02, tz - W / 2) });
+    }
+    // the block's containers, as they stand now
+    for (let bay = 0; bay < BAYS; bay += 1) {
+      for (let row = 0; row < ROWS; row += 1) {
+        stackAt(bay, row).forEach((c, tier) => {
+          list.push({ part: boxParts[c], model: translate(bayX(bay), tier * H, rowZ(row)) });
+        });
+      }
+    }
+    return list;
   };
 
   const identity = translate(0, 0, 0);
@@ -461,6 +758,16 @@ export function createYard(gl, options = {}) {
   const render = (view) => {
     const t = view.time || 0;
     const moving = [{ part: parts.yard, model: identity }, ...layout(t)];
+    if (heightsDirty) {
+      heightsDirty = false;
+      const rects = still.footprints.slice();
+      for (let bay = 0; bay < BAYS; bay += 1)
+        for (let row = 0; row < ROWS; row += 1) {
+          const n = stackAt(bay, row).length;
+          if (n) rects.push([bayX(bay), rowZ(row), L, W, n * H]);
+        }
+      drawHeights(rects);
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
 
@@ -482,7 +789,7 @@ export function createYard(gl, options = {}) {
     gl.viewport(0, 0, width, height);
     gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const target = [0, 2, 7];
+    const target = view.target || [0, 2, 7];
     const dist = view.distance || 138;
     const eye = [
       target[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist,
@@ -493,17 +800,29 @@ export function createYard(gl, options = {}) {
     gl.useProgram(main);
     gl.uniformMatrix4fv(loc(main, "uViewProj"), false, viewProj);
     gl.uniformMatrix4fv(loc(main, "uLight"), false, lightMat);
+    gl.uniform1f(loc(main, "uNormalOffset"), (160 / size) * 2.5);
     gl.uniform3fv(loc(main, "uSun"), sun);
-    gl.uniform3fv(loc(main, "uSunCol"), [2.7, 1.85, 1.1]);
-    gl.uniform3fv(loc(main, "uSky"), [0.25, 0.31, 0.44]);
-    gl.uniform3fv(loc(main, "uBounce"), [0.16, 0.13, 0.11]);
+    gl.uniform3fv(loc(main, "uSunCol"), [2.6, 1.8, 1.15]);
+    gl.uniform3fv(loc(main, "uSH"), shFlat);
+    gl.uniform4f(loc(main, "uHeightArea"), HM_X0, HM_Z0, 1 / (HM_W * HM_CELL), 1 / (HM_D * HM_CELL));
     gl.uniform3fv(loc(main, "uFog"), FOG);
     gl.uniform3fv(loc(main, "uEye"), eye);
     gl.uniform1f(loc(main, "uTexel"), 1 / size);
     gl.uniform1f(loc(main, "uShadowOn"), shadowOn ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-    gl.uniform1i(loc(main, "uShadow"), 0);
+    [
+      ["uShadow", shadowTex],
+      ["uHeight", heightTex],
+      ["uSteelD", textures.steelD],
+      ["uSteelN", textures.steelN],
+      ["uGroundD", textures.groundD],
+      ["uGroundN", textures.groundN],
+      ["uPaintD", textures.paintD],
+      ["uSky", textures.sky],
+    ].forEach(([name, tex], unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(loc(main, name), unit);
+    });
     moving.forEach(({ part, model }) => {
       gl.uniformMatrix4fv(loc(main, "uModel"), false, model);
       bind(part, false);
@@ -513,12 +832,15 @@ export function createYard(gl, options = {}) {
 
   const dispose = () => {
     Object.values(parts).forEach((p) => gl.deleteBuffer(p.buf));
+    boxParts.forEach((p) => gl.deleteBuffer(p.buf));
     gl.deleteTexture(shadowTex);
+    gl.deleteTexture(heightTex);
+    Object.values(textures).forEach((tex) => gl.deleteTexture(tex));
     gl.deleteRenderbuffer(depth);
     gl.deleteFramebuffer(fbo);
     gl.deleteProgram(main);
     gl.deleteProgram(shade);
   };
 
-  return { resize, render, dispose };
+  return { resize, render, dispose, setImage };
 }
