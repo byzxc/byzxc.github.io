@@ -23,10 +23,8 @@ export default function Nav({ items, page, active }) {
     <header className={`nav${scrolled ? " nav--scrolled" : ""}`}>
       <div className="container nav__inner">
         <Link className="nav__brand" to="/" onClick={() => setOpen(false)}>
-          <span className="nav__mark" aria-hidden="true">
-            DL
-          </span>
           <span className="nav__name">Darren Lin</span>
+          <span className="nav__dot" aria-hidden="true" />
         </Link>
 
         <button

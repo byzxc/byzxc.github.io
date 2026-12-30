@@ -143,17 +143,26 @@ ol {
   color: var(--text);
 }
 
-.nav__mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #0d1117;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
+/* the wordmark: the name, with a small lit dot like the lamps in the journey */
+.nav__name {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.nav__dot {
+  width: 7px;
+  height: 7px;
+  margin-left: -6px;
+  align-self: flex-end;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent-2));
+  box-shadow: 0 0 8px rgba(121, 192, 255, 0.55);
+  transition: box-shadow 0.2s ease;
+}
+
+.nav__brand:hover .nav__dot {
+  box-shadow: 0 0 12px rgba(121, 192, 255, 0.85);
 }
 
 .nav__menu {
@@ -1498,17 +1507,6 @@ a:hover {
 .nav__brand {
   font-weight: 600;
   font-stretch: 112%;
-}
-
-.nav__mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #f0f6fc;
-  color: #0d1117;
-  font-family: var(--font-sans);
-  font-stretch: 112%;
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 @media (min-width: 761px) {
