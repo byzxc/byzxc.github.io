@@ -44,7 +44,7 @@ const STOPS = [
   { x: 5.5, top: "#466c99", horizon: "#c9d3da", fog: "#8fa1b4", ink: "#222a3c", sun: [0.62, 0.13], sunColor: "#fffbea", sunSize: 0.035, night: 0, water: 0, warm: "#ffd29a" },
   { x: 8.9, top: "#4a5f8a", horizon: "#e9b37c", fog: "#a98b7b", ink: "#1f2030", sun: [0.76, 0.36], sunColor: "#ffd9a0", sunSize: 0.045, night: 0.1, water: 1, warm: "#ffc777" },
   { x: 11.7, top: "#2f2b56", horizon: "#f06a3c", fog: "#8a4e57", ink: "#170f1c", sun: [0.66, 0.585], sunColor: "#ff9a5c", sunSize: 0.06, night: 0.35, water: 1, warm: "#ffbd6e" },
-  { x: 14.4, top: "#191c42", horizon: "#6a548c", fog: "#3c3561", ink: "#0d0d1c", sun: [0.24, 0.22], sunColor: "#e8e4ff", sunSize: 0.016, night: 0.85, water: 0, warm: "#ffd9a0" },
+  { x: 14.4, top: "#262c63", horizon: "#9a84c6", fog: "#5f5c93", ink: "#1d2039", sun: [0.24, 0.22], sunColor: "#eae6ff", sunSize: 0.018, night: 0.72, water: 0, warm: "#ffd9a0" },
   { x: 17.6, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
   { x: WORLD_LENGTH, top: "#060a16", horizon: "#1e3150", fog: "#26364d", ink: "#05070e", sun: [0.3, 0.18], sunColor: "#eef2ff", sunSize: 0.02, night: 1, water: 1, warm: "#ffe2a8" },
 ];
@@ -133,7 +133,7 @@ function buildWorld() {
         if (z === "city") scatter(items, rnd, a, b, 0.01, 0.03, (x, r) => ({ type: "tower", x, w: 0.018 + r() * 0.03, h: 0.06 + r() * r() * 0.22, spire: r() < 0.2, lit: windows(r, 4, 10, 0.2) }));
         if (z === "port" || z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.08, 0.22, (x, r) => ({ type: "ship", x, w: 0.08 + r() * 0.08, h: 0.012 + r() * 0.01 }));
         if (z === "port") scatter(items, rnd, a, b, 0.04, 0.09, (x, r) => ({ type: "crane", x, h: 0.07 + r() * 0.03, w: 0.03, lit: false }));
-        if (z === "campus") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "building", x, w: 0.05 + r() * 0.06, h: 0.02 + r() * 0.02, lit: windows(r, 6, 2, 0.4) }));
+        if (z === "campus") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "building", x, w: 0.05 + r() * 0.06, h: 0.02 + r() * 0.02, lit: windows(r, 6, 2, 0.55) }));
         if (z === "coast") items.push({ type: "headland", x: a + (b - a) * 0.55, w: 0.5, h: 0.06 });
       }
       if (li === 2) {
@@ -148,7 +148,7 @@ function buildWorld() {
         }
         if (z === "sea") items.push({ type: "ship", x: a + (b - a) * 0.45, w: 0.42, h: 0.05, big: true });
         if (z === "campus") {
-          scatter(items, rnd, a, b, 0.16, 0.26, (x, r) => ({ type: "building", x, w: 0.18 + r() * 0.14, h: 0.08 + r() * 0.07, lit: windows(r, 10, 3, 0.5), dome: r() < 0.35 }));
+          scatter(items, rnd, a, b, 0.16, 0.26, (x, r) => ({ type: "building", x, w: 0.18 + r() * 0.14, h: 0.08 + r() * 0.07, lit: windows(r, 10, 3, 0.68), dome: r() < 0.35 }));
           scatter(items, rnd, a, b, 0.12, 0.25, (x, r) => ({ type: "tree", x, s: 0.035 + r() * 0.025 }));
         }
         if (z === "coast") items.push({ type: "lighthouse", x: a + (b - a) * 0.5, h: 0.2 });
@@ -285,6 +285,8 @@ export function createJourney(canvas, options = {}) {
   const CELL = [0, 0.0045, 0.0065, 0.0095];
   const cellSize = (li, style) => {
     const h = Math.max(2.5, H() * CELL[li]);
+    // style 3: campus halls, with taller floors and wide window bays
+    if (style === 3) return [h * 3.4, h * 2.3];
     return [h * (style === 0 ? 1.25 : style === 1 ? 1.7 : 1.1), h];
   };
   const facadePattern = (li, style, L) => {
@@ -616,26 +618,37 @@ export function createJourney(canvas, options = {}) {
     const near = 1 - haze;
     const night = L.night;
     const body = mix(L.ink, L.fog, haze);
-    const pat = facadePattern(li, 2, L);
-    const [cw, ch] = cellSize(li, 2);
+    const pat = facadePattern(li, 3, L);
+    const [cw, ch] = cellSize(li, 3);
     ctx.save();
     ctx.translate(x - w / 2, base - h);
     ctx.fillStyle = pat || css(body);
     ctx.fillRect(0, 0, w, h);
     const sunSide = L.sun[0] * width > x ? 1 : -1;
     const edge = Math.max(1, w * 0.06);
-    ctx.fillStyle = css(L.sunColor, 0.16 * near * (1 - night));
+    ctx.fillStyle = css(L.sunColor, 0.16 * near * (1 - night) + 0.22 * near * night);
     ctx.fillRect(sunSide > 0 ? w - edge : 0, 0, edge, h);
+    if (night > 0.3) {
+      // moonlight washing down the walls, brightest along the roofline
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, css(mix(L.fog, L.sunColor, 0.5), 0.26 * near * night));
+      g.addColorStop(1, css(L.fog, 0.06 * night));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.fillStyle = css(mix(L.fog, L.horizon, 0.4), 0.3 * near);
     ctx.fillRect(-w * 0.02, -2, w * 1.04, 3);
     if (it.lit.length && night > 0.05) {
       const cols = Math.max(1, Math.floor(w / cw));
       const rows = Math.max(1, Math.floor(h / ch));
       ctx.globalCompositeOperation = "lighter";
-      for (let k = 0; k < it.lit.length; k += 2) {
-        const c = (it.lit[k] * 3 + it.lit[k + 1]) % cols;
-        const r = it.lit[k + 1] % rows;
-        light(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, 0.6 * night * (1 - haze * 0.5), 0);
+      // each window is on or off by a fixed hash, so the pattern holds still
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const on = Math.abs(Math.sin(it.x * 91.7 + c * 12.9 + r * 78.2)) * 43758.5 % 1;
+          if (on > 0.42) continue;
+          light(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, (0.55 + on) * night * (1 - haze * 0.5), near > 0.5 ? s * 0.006 : 0);
+        }
       }
       ctx.globalCompositeOperation = "source-over";
     }
@@ -648,7 +661,7 @@ export function createJourney(canvas, options = {}) {
       ctx.arc(dx, base - h, dr, Math.PI, 0);
       ctx.fill();
       const g = ctx.createRadialGradient(dx + sunSide * dr * 0.4, base - h - dr * 0.6, 0, dx, base - h, dr);
-      g.addColorStop(0, css(mix(L.sunColor, L.horizon, 0.5), 0.3 * near * (1 - night * 0.7)));
+      g.addColorStop(0, css(mix(L.sunColor, L.horizon, 0.5), 0.3 * near * (1 - night * 0.7) + 0.3 * near * night));
       g.addColorStop(1, css(L.ink, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
