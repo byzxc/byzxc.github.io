@@ -86,15 +86,15 @@ function buildStatic() {
   // crane rails along the quay
   [27.2, 31.2].forEach((z) => m.box(-120, 0, z, 240, 0.15, 0.25, [70, 70, 72]));
 
-  // two yard blocks of stacked containers, with the truck lane between
-  const blocks = [-23, 4];
-  blocks.forEach((z0, bi) => {
+  // the far yard block; the near one, which the crane works, is drawn box by
+  // box from the yard's state, so the crane can really move its containers
+  const blocks = [-23];
+  blocks.forEach((z0) => {
     for (let bay = 0; bay < 5; bay += 1) {
       for (let row = 0; row < 6; row += 1) {
         const edge = bay === 0 || bay === 4;
         let tiers = Math.floor(r() * 5);
         if (edge) tiers = Math.min(tiers, 2);
-        if (bi === 1 && bay === 2 && row < 3) tiers = Math.min(tiers, 1); // where the crane works
         const x = -33 + bay * (L + 1.0);
         const z = z0 + row * (W + 0.45);
         for (let t = 0; t < tiers; t += 1) m.box(x, t * H, z, L, H - 0.04, W, pick(), CONTAINER);
@@ -171,6 +171,37 @@ function buildLoad(withBox, color) {
   m.box(-L / 2, 0, -W / 2, L, 0.35, W, [60, 60, 62]); // spreader
   if (withBox) m.box(-L / 2, -H + 0.02, -W / 2, L, H - 0.04, W, color, CONTAINER);
   return new Float32Array(m.v);
+}
+
+// one container, from its lowest corner
+function buildBox(color) {
+  const m = mesh();
+  m.box(0, 0, 0, L, H - 0.04, W, color, CONTAINER);
+  return new Float32Array(m.v);
+}
+
+// the block the crane works: 5 bays along x, 6 rows across z, up to 4 high
+const BLOCK_Z = 4;
+const BAYS = 5;
+const ROWS = 6;
+const MAX_TIERS = 4;
+const bayX = (bay) => -33 + bay * (L + 1.0);
+const rowZ = (row) => BLOCK_Z + row * (W + 0.45);
+
+function buildBlock() {
+  const r = rng(11);
+  const stacks = [];
+  for (let bay = 0; bay < BAYS; bay += 1) {
+    for (let row = 0; row < ROWS; row += 1) {
+      const edge = bay === 0 || bay === BAYS - 1;
+      let tiers = Math.floor(r() * 5);
+      if (edge) tiers = Math.min(tiers, 2);
+      const boxes = [];
+      for (let t = 0; t < tiers; t += 1) boxes.push(Math.floor(r() * BOX_COLORS.length));
+      stacks.push(boxes);
+    }
+  }
+  return stacks;
 }
 
 // four hoist cables, one unit tall: stretched to reach the trolley
@@ -349,12 +380,11 @@ export function createYard(gl, options = {}) {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return { buf, count: data.length / STRIDE };
   };
-  const loadColor = BOX_COLORS[3];
+  const boxParts = BOX_COLORS.map((c) => upload(buildBox(c)));
   const parts = {
     yard: upload(buildStatic()),
     gantry: upload(buildGantry()),
     trolley: upload(buildTrolley()),
-    loaded: upload(buildLoad(true, loadColor)),
     empty: upload(buildLoad(false)),
     cables: upload(buildCables()),
     truckA: upload(buildTruck(BOX_COLORS[0])),
@@ -405,49 +435,104 @@ export function createYard(gl, options = {}) {
     });
   };
 
-  // where each moving thing is at time t
-  const layout = (t) => {
-    const cycle = (t % 24) / 24; // the gantry's work cycle
-    const gx = -33 + 2 * (L + 1) + L / 2 + Math.sin(t * 0.08) * 9;
-    // trolley travels across the rows, the spreader drops, lifts a box, carries it back
-    const ph = cycle * 4;
-    const row = (n) => RTG_Z0 + 2.2 + n * (W + 0.45) + W / 2;
-    const zA = row(0.5);
-    const zB = row(4.5);
-    let tz;
-    let drop;
-    let carrying;
-    if (ph < 1) {
-      tz = zA + (zB - zA) * (0.5 - 0.5 * Math.cos(ph * Math.PI));
-      drop = 0;
-      carrying = false;
-    } else if (ph < 2) {
-      tz = zB;
-      drop = Math.sin((ph - 1) * Math.PI);
-      carrying = ph > 1.5;
-    } else if (ph < 3) {
-      tz = zB + (zA - zB) * (0.5 - 0.5 * Math.cos((ph - 2) * Math.PI));
-      drop = 0;
-      carrying = true;
-    } else {
-      tz = zA;
-      drop = Math.sin((ph - 3) * Math.PI);
-      carrying = ph < 3.5;
+  // The crane's work, one job after another: roll along the block to a bay,
+  // run the trolley across to a stack, lower the spreader and lift its top
+  // container, carry it across the rows and set it down on another stack.
+  // The containers really move, so the block slowly changes as it works.
+  const stacks = buildBlock();
+  const stackAt = (bay, row) => stacks[bay * ROWS + row];
+  const RAISED = RTG_TOP - 1.2;
+  const JOB = 17; // seconds per job
+  const pickRand = rng(5);
+  let job = null;
+
+  const planJob = (start, fromBay, fromZ) => {
+    // a bay with a box to lift and room to set it down
+    for (let tries = 0; tries < 40; tries += 1) {
+      const bay = Math.floor(pickRand() * BAYS);
+      if (bay === fromBay && tries < 20) continue;
+      const rows = [...Array(ROWS).keys()];
+      const full = rows.filter((row) => stackAt(bay, row).length > 0);
+      const room = rows.filter((row) => stackAt(bay, row).length < MAX_TIERS);
+      if (!full.length || !room.length) continue;
+      const pick = full[Math.floor(pickRand() * full.length)];
+      const choices = room.filter((row) => row !== pick);
+      if (!choices.length) continue;
+      const drop = choices[Math.floor(pickRand() * choices.length)];
+      return { start, fromBay, fromZ, bay, pick, drop, box: null, grabbed: false, placed: false };
     }
-    const hoistY = RTG_TOP - 1.2 - drop * 8.5;
+    return { start, fromBay, fromZ, bay: fromBay, pick: -1, drop: -1, box: null, grabbed: true, placed: true };
+  };
+
+  const ease = (k) => {
+    const c = Math.min(1, Math.max(0, k));
+    return c * c * (3 - 2 * c);
+  };
+
+  const layout = (t) => {
+    if (!job) job = planJob(t, 2, rowZ(2) + W / 2);
+    while (t >= job.start + JOB) {
+      // finish the job's moves in case frames were skipped
+      if (!job.grabbed && job.pick >= 0) job.box = stackAt(job.bay, job.pick).pop();
+      if (!job.placed && job.box != null) stackAt(job.bay, job.drop).push(job.box);
+      job = planJob(job.start + JOB, job.bay, job.drop >= 0 ? rowZ(job.drop) + W / 2 : job.fromZ);
+    }
+    const k = t - job.start;
+    const centreX = (bay) => bayX(bay) + L / 2;
+    const gx = centreX(job.fromBay) + (centreX(job.bay) - centreX(job.fromBay)) * ease(k / 6);
+    const pickZ = job.pick >= 0 ? rowZ(job.pick) + W / 2 : job.fromZ;
+    const dropZ = job.drop >= 0 ? rowZ(job.drop) + W / 2 : job.fromZ;
+    const pickH = job.pick >= 0 ? (stackAt(job.bay, job.pick).length + (job.grabbed ? 1 : 0)) * H : RAISED;
+    const dropH = job.drop >= 0 ? (stackAt(job.bay, job.drop).length + (job.placed ? 0 : 1)) * H : RAISED;
+    let tz = job.fromZ;
+    let hoistY = RAISED;
+    if (k >= 6 && k < 8) tz = job.fromZ + (pickZ - job.fromZ) * ease((k - 6) / 2);
+    else if (k >= 8 && k < 11) {
+      tz = pickZ;
+      // down to the top box, a short pause, and back up
+      const d = k < 9.5 ? ease((k - 8) / 1.5) : 1 - ease((k - 9.5) / 1.5);
+      hoistY = RAISED + (pickH - RAISED) * d;
+      if (k >= 9.5 && !job.grabbed) {
+        job.box = job.pick >= 0 ? stackAt(job.bay, job.pick).pop() : null;
+        job.grabbed = true;
+      }
+    } else if (k >= 11 && k < 13.5) tz = pickZ + (dropZ - pickZ) * ease((k - 11) / 2.5);
+    else if (k >= 13.5) {
+      tz = dropZ;
+      const d = k < 15 ? ease((k - 13.5) / 1.5) : 1 - ease((k - 15) / 1.5);
+      hoistY = RAISED + (dropH - RAISED) * d;
+      if (k >= 15 && !job.placed) {
+        if (job.box != null) stackAt(job.bay, job.drop).push(job.box);
+        job.box = null;
+        job.placed = true;
+      }
+    }
+
     const lane = (speed, offset) => {
       const span = 130;
       const p = ((t * speed + offset) % span + span) % span;
       return p - span / 2;
     };
-    return [
+    const list = [
       { part: parts.gantry, model: translate(gx, 0, 0) },
       { part: parts.trolley, model: translate(gx, 0, tz) },
-      { part: carrying ? parts.loaded : parts.empty, model: translate(gx, hoistY, tz) },
+      { part: parts.empty, model: translate(gx, hoistY, tz) },
       { part: parts.cables, model: mul(translate(gx, hoistY + 0.35, tz), scaleY(RTG_TOP + 1.3 - hoistY - 0.35)) },
       { part: parts.truckA, model: translate(lane(7, 0), 0, -2.6) },
       { part: parts.truckB, model: mul(translate(-lane(5.5, 50), 0, 0.6), rotateY(Math.PI)) },
     ];
+    if (job.box != null && job.grabbed && !job.placed) {
+      list.push({ part: boxParts[job.box], model: translate(gx - L / 2, hoistY - H + 0.02, tz - W / 2) });
+    }
+    // the block's containers, as they stand now
+    for (let bay = 0; bay < BAYS; bay += 1) {
+      for (let row = 0; row < ROWS; row += 1) {
+        stackAt(bay, row).forEach((c, tier) => {
+          list.push({ part: boxParts[c], model: translate(bayX(bay), tier * H, rowZ(row)) });
+        });
+      }
+    }
+    return list;
   };
 
   const identity = translate(0, 0, 0);
@@ -513,6 +598,7 @@ export function createYard(gl, options = {}) {
 
   const dispose = () => {
     Object.values(parts).forEach((p) => gl.deleteBuffer(p.buf));
+    boxParts.forEach((p) => gl.deleteBuffer(p.buf));
     gl.deleteTexture(shadowTex);
     gl.deleteRenderbuffer(depth);
     gl.deleteFramebuffer(fbo);
