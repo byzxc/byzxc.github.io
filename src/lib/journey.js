@@ -152,6 +152,7 @@ function buildWorld() {
           scatter(items, rnd, a, b, 0.12, 0.25, (x, r) => ({ type: "tree", x, s: 0.035 + r() * 0.025 }));
         }
         if (z === "coast") items.push({ type: "lighthouse", x: a + (b - a) * 0.5, h: 0.2 });
+        if (z === "sea" || z === "coast") scatter(items, rnd, a, b, 0.25, 0.45, (x, r) => ({ type: "buoy", x, green: r() < 0.5 }));
       }
       if (li === 3) {
         if (z === "dawn") scatter(items, rnd, a, b, 0.05, 0.12, (x, r) => ({ type: "tree", x, s: 0.06 + r() * 0.05, palm: r() < 0.22 }));
@@ -277,6 +278,44 @@ export function createJourney(canvas, options = {}) {
     }
   };
 
+  // A lit window after dark: its brightness drifts a little, a soft bloom
+  // spreads round it, and now and then a glint sparkles off the glass.
+  // seed is a fixed number from 0 to 1 for this window.
+  const windowLight = (x, y, w, h, color, a, seed, bloom, glint = bloom) => {
+    const drift = 0.8 + 0.2 * Math.sin(now * (0.35 + seed * 0.7) + seed * 40);
+    const k = a * drift;
+    ctx.fillStyle = css(color, k);
+    ctx.fillRect(x, y, w, h);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    if (bloom > 0 && (!lite || seed < 0.4)) {
+      const g = Math.max(w, h) * (3 + seed * 2);
+      ctx.globalAlpha = Math.min(1, k * 0.45 * bloom);
+      ctx.drawImage(glow, cx - g / 2, cy - g / 2, g, g);
+      ctx.globalAlpha = 1;
+    }
+    // a few windows catch a brief glint every several seconds
+    if (glint > 0 && seed < (lite ? 0.03 : 0.07)) {
+      const period = 5 + seed * 60;
+      const t = (now / period + seed * 13) % 1;
+      if (t < 0.08) {
+        const f = Math.sin((t / 0.08) * Math.PI) * glint;
+        const len = Math.max(w, h) * (2.2 + seed * 10);
+        ctx.strokeStyle = css(mix(color, [255, 255, 255], 0.6), 0.9 * f);
+        ctx.lineWidth = Math.max(0.6, h * 0.18);
+        ctx.beginPath();
+        ctx.moveTo(cx - len, cy);
+        ctx.lineTo(cx + len, cy);
+        ctx.moveTo(cx, cy - len * 0.7);
+        ctx.lineTo(cx, cy + len * 0.7);
+        ctx.stroke();
+        ctx.globalAlpha = 0.8 * f;
+        ctx.drawImage(glow, cx - len, cy - len, len * 2, len * 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+
   // Towers have real facades: glass curtain walls, strip windows or punched
   // windows in stone, drawn from a small one-window pattern per layer, style
   // and light, so a whole face costs one fill. The sun lights one side, the
@@ -388,7 +427,8 @@ export function createJourney(canvas, options = {}) {
           const r = (it.lit[k + 1] + (it.lit[k] >> 2)) % rows;
           const wx = c * cw + cw * 0.12;
           const wy = (r + 1) * ch + ch * 0.12;
-          light(wx, wy, cw * 0.66, ch * 0.5, L.warm, lightA, li === 3 && night > 0.3 ? s * 0.012 : 0);
+          const seed = (Math.abs(Math.sin(it.x * 57.3 + c * 9.1 + r * 31.7)) * 9301.7) % 1;
+          windowLight(wx, wy, cw * 0.66, ch * 0.5, L.warm, lightA, seed, night > 0.25 ? night * near : 0, night > 0.25 ? night * near : (1 - night) * near * 0.9);
         }
         ctx.globalCompositeOperation = "source-over";
       }
@@ -647,7 +687,8 @@ export function createJourney(canvas, options = {}) {
         for (let c = 0; c < cols; c += 1) {
           const on = Math.abs(Math.sin(it.x * 91.7 + c * 12.9 + r * 78.2)) * 43758.5 % 1;
           if (on > 0.42) continue;
-          light(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, (0.55 + on) * night * (1 - haze * 0.5), near > 0.5 ? s * 0.006 : 0);
+          const seed = (on * 7.31 + c * 0.137 + r * 0.291) % 1;
+          windowLight(c * cw + cw * 0.22, r * ch + ch * 0.18, cw * 0.56, ch * 0.55, L.warm, (0.55 + on) * night * (1 - haze * 0.5), seed, night * near);
         }
       }
       ctx.globalCompositeOperation = "source-over";
@@ -864,6 +905,28 @@ export function createJourney(canvas, options = {}) {
         it.lamp = [x, top - h * 0.7];
         break;
       }
+      case "buoy": {
+        // a channel marker bobbing on the swell, its light blinking
+        const h = s * 0.014;
+        const bob = Math.sin(now * 1.4 + it.x * 11) * h * 0.18;
+        const tilt = Math.sin(now * 1.1 + it.x * 7) * 0.12;
+        ctx.save();
+        ctx.translate(x, base - s * 0.004 + bob);
+        ctx.rotate(tilt);
+        ctx.fillRect(-h * 0.35, -h * 0.25, h * 0.7, h * 0.4);
+        ctx.fillRect(-h * 0.08, -h, h * 0.16, h * 0.8);
+        const lit = (now * 0.8 + it.x * 3) % 2.5 < 0.35;
+        const c = it.green ? [90, 255, 140] : [255, 80, 70];
+        ctx.fillStyle = css(mix(L.ink, c, 0.5));
+        ctx.fillRect(-h * 0.14, -h * 1.15, h * 0.28, h * 0.25);
+        if (lit && L.night > 0.3) {
+          ctx.globalCompositeOperation = "lighter";
+          light(-h * 0.1, -h * 1.12, h * 0.2, h * 0.2, c, 0.9 * L.night, s * 0.03);
+          ctx.globalCompositeOperation = "source-over";
+        }
+        ctx.restore();
+        break;
+      }
       case "rock": {
         const w = it.w * s;
         const h = it.h * s;
@@ -985,6 +1048,7 @@ export function createJourney(canvas, options = {}) {
     ctx.arc(sunX, sunY, sr, 0, Math.PI * 2);
     ctx.fill();
 
+    if (L.night > 0.6) drawShootingStar(L, time, s, horizonY);
     drawClouds(camX, L, time, s);
     if (L.night < 0.4) drawBirds(L, time, s);
     if (L.night > 0.6) drawPlane(L, time, s);
@@ -1030,6 +1094,7 @@ export function createJourney(canvas, options = {}) {
         });
       }
       if (li < 3) haze(base, s * 0.05 * (3 - li), L.fog, 0.35 - li * 0.08);
+      if (li === 2) drawMist(camX, L, time, s, base);
       if (li === 3 && L.night > 0.5 && L.water < 0.5) drawFireflies(L, time, s);
       if (li === 3 && mascotState) drawMascot(mascotState, L, time);
     }
@@ -1062,6 +1127,55 @@ export function createJourney(canvas, options = {}) {
   };
 
   // the sea: sky colours, darker, with the far land mirrored in it
+  // low mist drifting slowly across the land, thicker over the water
+  const drawMist = (camX, L, time, s, y) => {
+    const n = lite ? 2 : 4;
+    const a = (0.07 + 0.08 * Math.min(1, L.water) + 0.05 * L.night) * (lite ? 0.8 : 1);
+    const col = mix(L.fog, L.horizon, 0.3);
+    for (let i = 0; i < n; i += 1) {
+      const span = width * 1.6;
+      const cx = ((((i * 0.37 + time * (0.006 + i * 0.002) - camX * 0.04) % 1) + 1) % 1) * (span + width * 0.8) - width * 0.4;
+      const cy = y - s * (0.01 + i * 0.012);
+      const rw = width * (0.35 + i * 0.08);
+      const rh = s * (0.025 + i * 0.006);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(rw / rh, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rh);
+      g.addColorStop(0, css(col, a * (0.7 + 0.3 * Math.sin(time * 0.2 + i))));
+      g.addColorStop(1, css(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(-rh, -rh, rh * 2, rh * 2);
+      ctx.restore();
+    }
+  };
+
+  // now and then a shooting star crosses the night sky
+  const drawShootingStar = (L, time, s, horizonY) => {
+    const period = 9;
+    const n = Math.floor(time / period);
+    const t = (time % period) / period;
+    if (t > 0.08) return;
+    const r = random(n * 7919 + 13);
+    const x0 = width * (0.15 + r() * 0.7);
+    const y0 = horizonY * (0.08 + r() * 0.35);
+    const dir = r() < 0.5 ? -1 : 1;
+    const k = t / 0.08;
+    const len = s * 0.12;
+    const hx = x0 + dir * len * 2.2 * k;
+    const hy = y0 + len * 0.9 * k;
+    const a = Math.sin(k * Math.PI) * (L.night - 0.6) * 2.5;
+    const g = ctx.createLinearGradient(hx, hy, hx - dir * len, hy - len * 0.4);
+    g.addColorStop(0, `rgba(240, 244, 255, ${Math.min(1, a).toFixed(3)})`);
+    g.addColorStop(1, "rgba(240, 244, 255, 0)");
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx - dir * len, hy - len * 0.4);
+    ctx.stroke();
+  };
+
   const drawWater = (camX, L, horizonY, time) => {
     const s = H();
     const shore = LAYERS[3].base * s;
