@@ -66,7 +66,7 @@ export const caseStudies = [
     title: "Real-time computer vision on a live screen",
     where: "Personal project",
     period: "",
-    problem: "Recognise text, objects and motion in a live video feed fast enough to act on them, on an ordinary Windows PC.",
+    problem: "Recognise text, objects and motion in a live video feed fast enough for real-time use, on an ordinary Windows PC.",
     did: "Trained a CRNN text recogniser with CTC on synthetic and real samples and fused its reads across frames; ran YOLO detectors exported to ONNX on the GPU with a CPU fallback; and built a multi-hypothesis tracker that keeps identical objects apart when they cross.",
     result: "About 19 ms per detector frame on a mid-range GPU, faster than the original PyTorch model, and a replay test bench that scores every change on recorded sessions.",
     stack: ["Python", "PyTorch", "ONNX Runtime", "OpenCV", "YOLO", "CRNN"],
