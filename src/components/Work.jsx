@@ -13,7 +13,7 @@ function CaseStudy({ c }) {
     <li className="reveal">
       <article className="case card" ref={tiltRef}>
         <p className="case__where mono">
-          {c.where} · {c.period}
+          {c.period ? `${c.where} · ${c.period}` : c.where}
         </p>
         <h3 className="case__title">{c.title}</h3>
         <dl className="case__facts">
@@ -37,16 +37,20 @@ function CaseStudy({ c }) {
             </li>
           ))}
         </ul>
-        <p className="case__links">
-          {note && (
-            <Link to={`/notes/${note.slug}/`} className="case__link">
-              Read the note <ArrowRightIcon />
-            </Link>
-          )}
-          <Link to={c.page} className="case__link">
-            More about the role <ArrowRightIcon />
-          </Link>
-        </p>
+        {(note || c.page) && (
+          <p className="case__links">
+            {note && (
+              <Link to={`/notes/${note.slug}/`} className="case__link">
+                Read the note <ArrowRightIcon />
+              </Link>
+            )}
+            {c.page && (
+              <Link to={c.page} className="case__link">
+                More about the role <ArrowRightIcon />
+              </Link>
+            )}
+          </p>
+        )}
       </article>
     </li>
   );
@@ -54,7 +58,11 @@ function CaseStudy({ c }) {
 
 export default function Work() {
   return (
-    <Section id="work" kicker="Selected work" title="Systems I've built and run">
+    <Section
+      id="work"
+      kicker="Selected work"
+      title="Systems I've built and run"
+    >
       <ol className="cases">
         {caseStudies.map((c) => (
           <CaseStudy c={c} key={c.title} />

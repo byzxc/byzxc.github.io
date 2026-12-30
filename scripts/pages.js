@@ -46,7 +46,7 @@ const homeText =
   `<h1>${esc(profile.name)}, ${esc(profile.role)}, ${esc(profile.location)}</h1><p>${esc(profile.tagline)}</p><p>${esc(profile.intro)}</p>` +
   `<h2>Selected work</h2>` +
   caseStudies
-    .map((c) => `<h3>${esc(c.title)} (${esc(c.where)}, ${esc(c.period)})</h3><p>${esc(c.problem)} ${esc(c.did)} ${esc(c.result)}</p>`)
+    .map((c) => `<h3>${esc(c.title)} (${esc(c.period ? `${c.where}, ${c.period}` : c.where)})</h3><p>${esc(c.problem)} ${esc(c.did)} ${esc(c.result)}</p>`)
     .join("") +
   jobs(() => true) +
   educationText +
