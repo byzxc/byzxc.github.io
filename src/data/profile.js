@@ -195,6 +195,6 @@ export const education = [
   {
     school: "Singapore Polytechnic",
     degree: "Diploma in Business Information Technology",
-    period: "Sep 2014 - Apr 2017",
+    period: "Jul 2014 - Apr 2019",
   },
 ];
